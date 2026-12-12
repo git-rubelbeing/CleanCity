@@ -93,7 +93,7 @@ private fun CleanCityApp() {
                 Screen.CUSTOMER_DETAIL -> CustomerDetailScreen(selected, selectedLedger, Modifier.padding(insets),
                     onBack = { screen = Screen.CUSTOMERS },
                     onPayment = { paymentAmount = ""; paymentNote = ""; showPayment = true }, onEdit = { showEdit = true })
-                Screen.BILLING -> BillingScreen(customers, Modifier.padding(insets),
+                Screen.BILLING -> BillingScreen(customers, dao, Modifier.padding(insets),
                     onReceive = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
                 Screen.PAYMENT -> PaymentLanding(customers, Modifier.padding(insets),
                     onSelect = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
@@ -336,26 +336,86 @@ private fun CustomerDetailScreen(customer: CustomerBalance?, ledger: List<Ledger
 }
 
 @Composable
-private fun BillingScreen(customers: List<CustomerBalance>, modifier: Modifier, onReceive: (CustomerBalance) -> Unit) {
+@Composable
+private fun BillingScreen(customers: List<CustomerBalance>, dao: CleanCityDao, modifier: Modifier, onReceive: (CustomerBalance) -> Unit) {
+    var yearText by remember { mutableStateOf(LocalDate.now().year.toString()) }
+    var monthText by remember { mutableStateOf(LocalDate.now().monthValue.toString().padStart(2, '0')) }
+    var editing by remember { mutableStateOf<LedgerEntry?>(null) }
+    val scope = rememberCoroutineScope()
+    val year = yearText.toIntOrNull()
+    val month = monthText.toIntOrNull()
+    val validPeriod = year != null && year in 2000..2100 && month != null && month in 1..12
+    val startDate = if (validPeriod) "%04d-%02d-01".format(year, month) else "0000-00-00"
+    val endDate = if (validPeriod) java.time.YearMonth.of(year!!, month!!).atEndOfMonth().toString() else "0000-00-00"
+    val entries by dao.observeLedgerEntriesBetween(startDate, endDate).collectAsState(initial = emptyList())
+    val customerNames = remember(customers) { customers.associate { it.id to it.name } }
     Column(modifier.fillMaxSize().padding(18.dp)) {
         ScreenHeading("বিলিং", "Invoices & Outstanding")
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         SummaryStrip("মোট বকেয়া গ্রাহক", customers.count { it.balancePaisa > 0 }.toString())
         Spacer(Modifier.height(12.dp))
+        Text("বছর ও মাস অনুযায়ী লেজার খুঁজুন", color = Ink, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { CleanInput(yearText, { yearText = it.filter(Char::isDigit).take(4) }, "বছর (YYYY)") }
+            Box(Modifier.weight(1f)) { CleanInput(monthText, { monthText = it.filter(Char::isDigit).take(2) }, "মাস (01-12)") }
+        }
+        if (!validPeriod) Text("সঠিক বছর (২০০০–২১০০) ও মাস (০১–১২) দিন", color = Red, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Text(if (validPeriod) "নির্বাচিত সময়: $startDate — $endDate" else "তারিখের পরিসর নির্বাচন করুন", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("মাসের লেনদেন: ${entries.size} • মোট বিল: ৳ ${money.format(entries.sumOf { it.debitPaisa } / 100.0)} • মোট জমা: ৳ ${money.format(entries.sumOf { it.creditPaisa } / 100.0)}", color = Teal, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(customers.filter { it.balancePaisa > 0 }, key = { it.id }) { c ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                        DetailRow(c.name, "৳ ${money.format(c.balancePaisa / 100.0)}")
-                        Text(c.phone, color = Muted, fontSize = 11.sp)
-                        TextButton(onClick = { onReceive(c) }) { Text("পেমেন্ট গ্রহণ →", color = Teal) }
+            items(entries, key = { it.id }) { entry ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        DetailRow(customerNames[entry.customerId] ?: "গ্রাহক #${entry.customerId}", entry.entryDate)
+                        Text(entry.description, color = Ink, fontSize = 13.sp)
+                        Text("ধরন: ${entry.entryType} • ডেবিট: ৳ ${money.format(entry.debitPaisa / 100.0)} • ক্রেডিট: ৳ ${money.format(entry.creditPaisa / 100.0)}", color = Muted, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = { editing = entry }) { Text("সম্পাদনা", color = Teal) }
+                            customers.firstOrNull { it.id == entry.customerId }?.let { customer ->
+                                if (customer.balancePaisa > 0) TextButton(onClick = { onReceive(customer) }) { Text("পেমেন্ট নিন", color = Teal) }
+                            }
+                        }
                     }
                 }
             }
+            if (entries.isEmpty() && validPeriod) item { Text("এই মাসে কোনো লেজার এন্ট্রি পাওয়া যায়নি", color = Muted) }
         }
+    }
+    editing?.let { entry ->
+        LedgerEntryEditDialog(entry, onDismiss = { editing = null }, onSave = { updated ->
+            scope.launch { dao.updateLedgerEntry(updated); editing = null }
+        })
     }
 }
 
+@Composable
+private fun LedgerEntryEditDialog(entry: LedgerEntry, onDismiss: () -> Unit, onSave: (LedgerEntry) -> Unit) {
+    var date by remember(entry.id) { mutableStateOf(entry.entryDate) }
+    var description by remember(entry.id) { mutableStateOf(entry.description) }
+    var debit by remember(entry.id) { mutableStateOf((entry.debitPaisa / 100.0).toString()) }
+    var credit by remember(entry.id) { mutableStateOf((entry.creditPaisa / 100.0).toString()) }
+    var error by remember(entry.id) { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("লেনদেন সম্পাদনা", color = Teal, fontWeight = FontWeight.Bold) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("ধরন: ${entry.entryType}", color = Muted, fontSize = 12.sp)
+            CleanInput(date, { date = it }, "তারিখ (YYYY-MM-DD)")
+            CleanInput(description, { description = it }, "বিবরণ")
+            CleanInput(debit, { debit = it }, "ডেবিট / বিল (৳)")
+            CleanInput(credit, { credit = it }, "ক্রেডিট / জমা (৳)")
+            if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val d = debit.toBigDecimalOrNull()
+        val cr = credit.toBigDecimalOrNull()
+        val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull()
+        if (parsedDate == null || description.isBlank() || d == null || cr == null || d < java.math.BigDecimal.ZERO || cr < java.math.BigDecimal.ZERO || (d > java.math.BigDecimal.ZERO && cr > java.math.BigDecimal.ZERO)) {
+            error = "সঠিক তারিখ, বিবরণ এবং ডেবিট অথবা ক্রেডিটের পরিমাণ দিন"
+        } else onSave(entry.copy(entryDate = parsedDate.toString(), description = description.trim(), debitPaisa = d.multiply(java.math.BigDecimal(100)).longValueExact(), creditPaisa = cr.multiply(java.math.BigDecimal(100)).longValueExact()))
+    }) { Text("সংরক্ষণ", color = Teal) } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল", color = Muted) } })
+}
 @Composable
 private fun PaymentLanding(customers: List<CustomerBalance>, modifier: Modifier, onSelect: (CustomerBalance) -> Unit) {
     Column(modifier.fillMaxSize().padding(18.dp)) {
