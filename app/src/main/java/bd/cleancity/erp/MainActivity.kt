@@ -169,6 +169,34 @@ private fun DashboardScreen(
             MetricCard("অভিযোগ", "—", "!", Modifier.weight(1f))
         }
         Spacer(Modifier.height(18.dp))
+        Text("সম্পূর্ণ লেজার সারসংক্ষেপ", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("মোট বিল / ডেবিট", "৳ ${money.format(totalDebit / 100.0)}", "↑", Modifier.weight(1f))
+            MetricCard("মোট জমা / ক্রেডিট", "৳ ${money.format(totalCredit / 100.0)}", "↓", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailRow("নিট পাওনা / বকেয়া", "৳ ${money.format(totalDue / 100.0)}")
+                Divider(color = Line)
+                Text("সাম্প্রতিক লেনদেন", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (recentLedger.isEmpty()) Text("এখনো কোনো লেনদেন নেই", color = Muted, fontSize = 11.sp)
+                recentLedger.take(5).forEach { entry ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.description, color = Ink, fontSize = 11.sp, maxLines = 1)
+                            Text(entry.entryDate, color = Muted, fontSize = 10.sp)
+                        }
+                        Text(
+                            (if (entry.creditPaisa > 0) "−" else "+") + "৳ " + money.format(kotlin.math.abs(entry.debitPaisa - entry.creditPaisa) / 100.0),
+                            color = if (entry.creditPaisa > 0) Green else Red, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("বকেয়া গ্রাহক", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("সব দেখুন →", color = Teal, fontSize = 11.sp, modifier = Modifier.clickable { onNavigate(Screen.CUSTOMERS) })
@@ -411,13 +439,20 @@ private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Lo
     var opening by remember { mutableStateOf("0") }
     var error by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("HOUSEHOLD") }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    val categories = listOf("HOUSEHOLD", "APARTMENT", "COMMERCIAL", "MARKET", "INSTITUTION", "RECYCLING", "HOSPITALITY")
     AlertDialog(onDismissRequest = onDismiss, title = { Text("নতুন গ্রাহক যোগ করুন", color = Teal, fontWeight = FontWeight.Bold) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CleanInput(name, { name = it }, "গ্রাহকের নাম")
             CleanInput(phone, { phone = it }, "মোবাইল নম্বর")
             CleanInput(monthly, { monthly = it }, "মাসিক চার্জ (৳)")
             CleanInput(opening, { opening = it }, "আগের বকেয়া (৳)")
-            Text("গ্রাহকের ধরন: $category (পরিবর্তনে চাপ দিন)", color = Teal, modifier = Modifier.clickable { category = if (category == "HOUSEHOLD") "COMMERCIAL" else "HOUSEHOLD" })
+            Box {
+                OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("গ্রাহকের ধরন: $category") }
+                DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                    categories.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false }) }
+                }
+            }
             Text("চলতি মাসের বিল আলাদা এন্ট্রি হিসেবে তৈরি হবে।", color = Muted, fontSize = 11.sp)
             if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
         }
@@ -461,12 +496,19 @@ private fun EditCustomerDialog(customer: CustomerBalance, onDismiss: () -> Unit,
     var phone by remember(customer.id) { mutableStateOf(customer.phone) }
     var monthly by remember(customer.id) { mutableStateOf((customer.monthlyChargePaisa / 100.0).toString()) }
     var category by remember(customer.id) { mutableStateOf(customer.customerType) }
+    var categoryExpanded by remember(customer.id) { mutableStateOf(false) }
+    val categories = listOf("HOUSEHOLD", "APARTMENT", "COMMERCIAL", "MARKET", "INSTITUTION", "RECYCLING", "HOSPITALITY")
     AlertDialog(onDismissRequest = onDismiss, title = { Text("গ্রাহক সম্পাদনা") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CleanInput(name, { name = it }, "নাম")
             CleanInput(phone, { phone = it }, "মোবাইল")
             CleanInput(monthly, { monthly = it }, "মাসিক চার্জ")
-            Text("ধরন: $category (পরিবর্তনে চাপ দিন)", modifier = Modifier.clickable { category = if (category == "HOUSEHOLD") "COMMERCIAL" else "HOUSEHOLD" })
+            Box {
+                OutlinedButton(onClick = { categoryExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("গ্রাহকের ধরন: $category") }
+                DropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                    categories.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { category = option; categoryExpanded = false }) }
+                }
+            }
         }
     }, confirmButton = { TextButton(onClick = {
         val fee = monthly.toBigDecimalOrNull()
