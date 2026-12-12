@@ -374,6 +374,7 @@ private fun moduleSubtitle(module: String): String = when(module) {
 private fun OperationsListScreen(module: String, title: String, subtitle: String, records: List<OperationRecord>, modifier: Modifier,
     onAdd: () -> Unit, onEdit: (OperationRecord) -> Unit, onStatus: (OperationRecord, String) -> Unit, onDelete: (OperationRecord) -> Unit) {
     Column(modifier.fillMaxSize().padding(18.dp)) {
+        if (module !in listOf("COLLECTION", "COMPLAINTS")) TextButton(onClick = { /* bottom navigation remains available */ }) { Text("অপারেশন মডিউল", color = Teal) }
         ScreenHeading(title, subtitle)
         Spacer(Modifier.height(12.dp))
         SummaryStrip("মোট রেকর্ড", records.size.toString())
