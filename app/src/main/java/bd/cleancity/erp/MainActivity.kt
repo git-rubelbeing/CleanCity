@@ -267,7 +267,7 @@ private fun CustomerListScreen(customers: List<CustomerBalance>, modifier: Modif
             placeholder = { Text("নাম, ফোন বা গ্রাহক কোড দিয়ে খুঁজুন", color = Muted, fontSize = 12.sp) },
             singleLine = true, shape = RoundedCornerShape(15.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Teal,
+                focusedTextColor = Color(0xFF00695C), unfocusedTextColor = Color(0xFF00695C), cursorColor = Teal,
                 focusedBorderColor = Teal, unfocusedBorderColor = Line,
                 focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
             )
@@ -453,7 +453,7 @@ private fun OperationsListScreen(module: String, title: String, subtitle: String
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("অভিযোগ আইডি বা নাম দিয়ে খুঁজুন", color = Muted, fontSize = 12.sp) }, singleLine = true,
                 shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Teal, focusedBorderColor = Teal, unfocusedBorderColor = Line,
+                    focusedTextColor = Color(0xFF00695C), unfocusedTextColor = Color(0xFF00695C), cursorColor = Teal, focusedBorderColor = Teal, unfocusedBorderColor = Line,
                     focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -720,11 +720,11 @@ private fun CleanInput(
         singleLine = !multiline,
         minLines = if (multiline) 2 else 1,
         maxLines = if (multiline) 3 else 1,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFF00695C)),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color(0xFF111827),
-            unfocusedTextColor = Color(0xFF111827),
-            disabledTextColor = Color(0xFF111827),
+            focusedTextColor = Color(0xFF00695C),
+            unfocusedTextColor = Color(0xFF00695C),
+            disabledTextColor = Color(0xFF00695C),
             focusedPlaceholderColor = Color(0xFF6B7280),
             unfocusedPlaceholderColor = Color(0xFF6B7280),
             disabledPlaceholderColor = Color(0xFF6B7280),
