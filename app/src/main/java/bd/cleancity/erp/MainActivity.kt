@@ -208,34 +208,6 @@ private fun DashboardScreen(
             MetricCard("অভিযোগ", "—", "!", Modifier.weight(1f))
         }
         Spacer(Modifier.height(18.dp))
-        Text("সম্পূর্ণ লেজার সারসংক্ষেপ", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("মোট বিল / ডেবিট", "৳ ${money.format(totalDebit / 100.0)}", "↑", Modifier.weight(1f))
-            MetricCard("মোট জমা / ক্রেডিট", "৳ ${money.format(totalCredit / 100.0)}", "↓", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailRow("নিট পাওনা / বকেয়া", "৳ ${money.format(totalDue / 100.0)}")
-                Divider(color = Line)
-                Text("সাম্প্রতিক লেনদেন", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (recentLedger.isEmpty()) Text("এখনো কোনো লেনদেন নেই", color = Muted, fontSize = 11.sp)
-                recentLedger.take(5).forEach { entry ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(entry.description, color = Ink, fontSize = 11.sp, maxLines = 1)
-                            Text(entry.entryDate, color = Muted, fontSize = 10.sp)
-                        }
-                        Text(
-                            (if (entry.creditPaisa > 0) "−" else "+") + "৳ " + money.format(kotlin.math.abs(entry.debitPaisa - entry.creditPaisa) / 100.0),
-                            color = if (entry.creditPaisa > 0) Green else Red, fontSize = 11.sp, fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("বকেয়া গ্রাহক", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("সব দেখুন →", color = Teal, fontSize = 11.sp, modifier = Modifier.clickable { onNavigate(Screen.CUSTOMERS) })
@@ -243,16 +215,6 @@ private fun DashboardScreen(
         Spacer(Modifier.height(8.dp))
         if (due.isEmpty()) EmptyCard("এখনো কোনো বকেয়া গ্রাহক নেই।")
         due.take(5).forEach { CustomerDueCard(it) { onCustomer(it) } }
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("দ্রুত কাজ", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            TextButton(onClick = onAdd) { Text("+ গ্রাহক যোগ", color = Teal) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickAction("বিলিং", "৳", Modifier.weight(1f)) { onNavigate(Screen.BILLING) }
-            QuickAction("সংগ্রহ", "♻", Modifier.weight(1f)) { onNavigate(Screen.COLLECTION) }
-            QuickAction("অভিযোগ", "!", Modifier.weight(1f)) { onNavigate(Screen.COMPLAINTS) }
-        }
         if (notice.isNotBlank()) Text(notice, color = Green, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
         Spacer(Modifier.height(20.dp))
     }
