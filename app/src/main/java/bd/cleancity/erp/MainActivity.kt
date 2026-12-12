@@ -439,16 +439,54 @@ private fun moduleSubtitle(module: String): String = when(module) {
 @Composable
 private fun OperationsListScreen(module: String, title: String, subtitle: String, records: List<OperationRecord>, modifier: Modifier,
     onAdd: () -> Unit, onEdit: (OperationRecord) -> Unit, onStatus: (OperationRecord, String) -> Unit, onDelete: (OperationRecord) -> Unit) {
-    Column(modifier.fillMaxSize().padding(18.dp)) {
-        ScreenHeading(title, subtitle)
+    var search by remember(module) { mutableStateOf("") }
+    val complaints = module == "COMPLAINTS"
+    val visible = records.filter { search.isBlank() || it.title.contains(search, true) || it.details.contains(search, true) }
+    val completed = records.count { it.status in listOf("COMPLETED", "RESOLVED", "CLOSED") }
+    val active = records.count { it.status in listOf("ASSIGNED", "IN_PROGRESS", "VERIFIED") }
+    val pending = records.size - completed - active
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(12.dp))
-        SummaryStrip("মোট রেকর্ড", records.size.toString())
-        Spacer(Modifier.height(10.dp))
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("+ নতুন রেকর্ড যোগ করুন") }
-        Spacer(Modifier.height(10.dp))
-        if (records.isEmpty()) EmptyCard("এখনো কোনো তথ্য যোগ করা হয়নি। নতুন রেকর্ড যোগ করুন।")
+        ScreenHeading(title, subtitle)
+        Spacer(Modifier.height(13.dp))
+        if (complaints) {
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("অভিযোগ আইডি বা নাম দিয়ে খুঁজুন", color = Muted, fontSize = 12.sp) }, singleLine = true,
+                shape = RoundedCornerShape(14.dp), colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Teal, focusedBorderColor = Teal, unfocusedBorderColor = Line,
+                    focusedContainerColor = Color.White, unfocusedContainerColor = Color.White))
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard("নতুন", pending.toString().padStart(2, '0'), "!", Modifier.weight(1f))
+                MetricCard("চলমান", active.toString().padStart(2, '0'), "◷", Modifier.weight(1f))
+                MetricCard("সমাধান", completed.toString().padStart(2, '0'), "✓", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("সাম্প্রতিক অভিযোগ", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("সব দেখুন", color = Teal, fontSize = 11.sp)
+            }
+        } else {
+            Card(colors = CardDefaults.cardColors(containerColor = Teal), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("আজকের সংগ্রহ অগ্রগতি", color = Color(0xFFD1FAF2), fontSize = 12.sp)
+                    Text("${completed} / ${records.size.coerceAtLeast(completed)}", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(if (records.isEmpty()) "এখনো কোনো সংগ্রহ কাজ যোগ করা হয়নি" else "${if (records.isEmpty()) 0 else completed * 100 / records.size}% সম্পন্ন", color = Color(0xFFD1FAF2), fontSize = 11.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { if (records.isEmpty()) 0f else completed.toFloat() / records.size }, modifier = Modifier.fillMaxWidth(), color = Mint, trackColor = Color.White.copy(alpha = 0.25f))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("নির্ধারিত সংগ্রহ", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${records.size} কাজ", color = Teal, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) { Text(if (complaints) "+ নতুন অভিযোগ" else "+ সংগ্রহের কাজ যোগ করুন") }
+        Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(records, key = { it.id }) { item ->
+            items(visible, key = { it.id }) { item ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
                     Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         DetailRow(item.title, item.recordDate)
@@ -458,17 +496,18 @@ private fun OperationsListScreen(module: String, title: String, subtitle: String
                             Box(Modifier.weight(1f)) {
                                 OutlinedButton(onClick = { expanded = true }) { Text(item.status) }
                                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                    (if (module == "COMPLAINTS") listOf("NEW","VERIFIED","IN_PROGRESS","RESOLVED","CLOSED") else listOf("PLANNED","ASSIGNED","IN_PROGRESS","COMPLETED","MISSED","CANCELLED")).forEach { s ->
-                                        DropdownMenuItem(text = { Text(s) }, onClick = { onStatus(item, s); expanded = false })
+                                    (if (complaints) listOf("NEW","VERIFIED","IN_PROGRESS","RESOLVED","CLOSED") else listOf("PLANNED","ASSIGNED","IN_PROGRESS","COMPLETED","MISSED","CANCELLED")).forEach { status ->
+                                        DropdownMenuItem(text = { Text(status) }, onClick = { onStatus(item, status); expanded = false })
                                     }
                                 }
                             }
-                            TextButton(onClick = { onEdit(item) }) { Text("সম্পাদনা") }
+                            TextButton(onClick = { onEdit(item) }) { Text("সম্পাদনা", color = Teal) }
                             TextButton(onClick = { onDelete(item) }) { Text("মুছুন", color = Red) }
                         }
                     }
                 }
             }
+            if (visible.isEmpty()) item { EmptyCard(if (search.isBlank()) "এখনো কোনো তথ্য যোগ করা হয়নি।" else "কোনো মিল পাওয়া যায়নি।") }
         }
     }
 }
