@@ -19,6 +19,8 @@ interface CleanCityDao {
  @Query("SELECT COALESCE(SUM(debitPaisa),0) FROM ledger_entries") fun observeTotalDebit():Flow<Long>
  @Query("SELECT COALESCE(SUM(creditPaisa),0) FROM ledger_entries") fun observeTotalCredit():Flow<Long>
  @Query("SELECT * FROM ledger_entries ORDER BY entryDate DESC,id DESC LIMIT 12") fun observeRecentLedger():Flow<List<LedgerEntry>>
+ @Query("SELECT * FROM ledger_entries WHERE entryDate BETWEEN :startDate AND :endDate ORDER BY entryDate DESC,id DESC") fun observeLedgerEntriesBetween(startDate:String,endDate:String):Flow<List<LedgerEntry>>
+ @Update suspend fun updateLedgerEntry(entry:LedgerEntry)
  @Insert suspend fun insertCustomer(customer:LedgerCustomer):Long
  @Update suspend fun updateCustomer(customer:LedgerCustomer)
  @Insert suspend fun insertLedgerEntry(entry:LedgerEntry):Long
