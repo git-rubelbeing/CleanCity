@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -286,16 +287,55 @@ private fun CustomerDueCard(customer: CustomerBalance, onClick: () -> Unit) {
 
 @Composable
 private fun CustomerListScreen(customers: List<CustomerBalance>, modifier: Modifier, onAdd: () -> Unit, onCustomer: (CustomerBalance) -> Unit) {
-    Column(modifier.fillMaxSize().padding(18.dp)) {
-        ScreenHeading("গ্রাহক তালিকা", "Customers & Properties")
+    var search by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("সব") }
+    val categories = listOf("সব", "পরিবার", "অ্যাপার্টমেন্ট", "ব্যবসা", "বাজার", "প্রতিষ্ঠান", "রিসাইক্লিং", "হসপিটালিটি")
+    val categoryMap = mapOf("পরিবার" to "HOUSEHOLD", "অ্যাপার্টমেন্ট" to "APARTMENT", "ব্যবসা" to "COMMERCIAL", "বাজার" to "MARKET", "প্রতিষ্ঠান" to "INSTITUTION", "রিসাইক্লিং" to "RECYCLING", "হসপিটালিটি" to "HOSPITALITY")
+    val filtered = customers.filter { customer ->
+        val matchesSearch = search.isBlank() || customer.name.contains(search, true) || customer.phone.contains(search, true)
+        val matchesCategory = category == "সব" || customer.customerType == categoryMap[category]
+        matchesSearch && matchesCategory
+    }
+    Column(modifier.fillMaxSize().padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("+ নতুন গ্রাহক যোগ করুন") }
-        Spacer(Modifier.height(12.dp))
-        Text("মোট গ্রাহক: ${customers.size}", color = Muted, fontSize = 12.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(customers, key = { it.id }) { c ->
-                CustomerDueCard(c) { onCustomer(c) }
+        ScreenHeading("গ্রাহক তালিকা", "গ্রাহক, ফ্ল্যাট এবং প্রতিষ্ঠান")
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(
+            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("নাম, ফোন বা গ্রাহক কোড দিয়ে খুঁজুন", color = Muted, fontSize = 12.sp) },
+            singleLine = true, shape = RoundedCornerShape(15.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Teal,
+                focusedBorderColor = Teal, unfocusedBorderColor = Line,
+                focusedContainerColor = Color.White, unfocusedContainerColor = Color.White
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            categories.forEach { item ->
+                val selected = category == item
+                Surface(
+                    onClick = { category = item },
+                    color = if (selected) Mint else Color.White,
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Mint else Line)
+                ) {
+                    Text(item, modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = if (selected) Teal else Muted, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                }
             }
+        }
+        Spacer(Modifier.height(15.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("সাম্প্রতিক গ্রাহক", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("মোট ${filtered.size} জন", color = Muted, fontSize = 11.sp)
+            }
+            TextButton(onClick = onAdd) { Text("+ যোগ", color = Teal, fontWeight = FontWeight.SemiBold) }
+        }
+        Spacer(Modifier.height(5.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filtered, key = { it.id }) { customer -> CustomerDueCard(customer) { onCustomer(customer) } }
+            if (filtered.isEmpty()) item { EmptyCard("কোনো গ্রাহক পাওয়া যায়নি। সার্চ বা ক্যাটাগরি পরিবর্তন করুন।") }
         }
     }
 }
