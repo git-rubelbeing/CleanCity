@@ -58,6 +58,7 @@ private fun CleanCityApp() {
     val totalDebit by dao.observeTotalDebit().collectAsState(initial = 0L)
     val totalCredit by dao.observeTotalCredit().collectAsState(initial = 0L)
     val recentLedger by dao.observeRecentLedger().collectAsState(initial = emptyList())
+    val selectedLedger by dao.observeLedger(selected?.id ?: -1L).collectAsState(initial = emptyList())
     var showEdit by remember { mutableStateOf(false) }
     LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
     var screen by remember { mutableStateOf(Screen.HOME) }
@@ -80,7 +81,7 @@ private fun CleanCityApp() {
                     onNavigate = { screen = it })
                 Screen.CUSTOMERS -> CustomerListScreen(customers, Modifier.padding(insets),
                     onAdd = { showAdd = true }, onCustomer = { selected = it; screen = Screen.CUSTOMER_DETAIL })
-                Screen.CUSTOMER_DETAIL -> CustomerDetailScreen(selected, Modifier.padding(insets),
+                Screen.CUSTOMER_DETAIL -> CustomerDetailScreen(selected, selectedLedger, Modifier.padding(insets),
                     onBack = { screen = Screen.CUSTOMERS },
                     onPayment = { paymentAmount = ""; paymentNote = ""; showPayment = true }, onEdit = { showEdit = true })
                 Screen.BILLING -> BillingScreen(customers, Modifier.padding(insets),
@@ -263,7 +264,7 @@ private fun CustomerListScreen(customers: List<CustomerBalance>, modifier: Modif
 }
 
 @Composable
-private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier, onBack: () -> Unit, onPayment: () -> Unit, onEdit: () -> Unit) {
+private fun CustomerDetailScreen(customer: CustomerBalance?, ledger: List<LedgerEntry>, modifier: Modifier, onBack: () -> Unit, onPayment: () -> Unit, onEdit: () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         TextButton(onClick = onBack) { Text("← গ্রাহক তালিকা", color = Teal) }
         ScreenHeading("গ্রাহকের বিবরণ", "Customer Details")
@@ -284,7 +285,16 @@ private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier,
         Button(onClick = onPayment, enabled = customer != null && (customer.balancePaisa > 0), modifier = Modifier.fillMaxWidth()) { Text("পেমেন্ট গ্রহণ") }
         Spacer(Modifier.height(12.dp))
         Text("লেনদেনের ইতিহাস", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        Text("প্রতিটি বিল, পেমেন্ট ও Opening Balance লেজারে সংরক্ষিত থাকে।", color = Muted, fontSize = 12.sp)
+        if (ledger.isEmpty()) EmptyCard("এই গ্রাহকের কোনো লেনদেন নেই।")
+        ledger.forEach { entry ->
+            Card(Modifier.fillMaxWidth().padding(top = 7.dp), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DetailRow(entry.description, entry.entryDate)
+                    if (entry.debitPaisa > 0) DetailRow("ডেবিট / বিল", "৳ ${money.format(entry.debitPaisa / 100.0)}")
+                    if (entry.creditPaisa > 0) DetailRow("ক্রেডিট / জমা", "৳ ${money.format(entry.creditPaisa / 100.0)}")
+                }
+            }
+        }
     }
 }
 
