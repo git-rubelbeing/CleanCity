@@ -14,7 +14,7 @@ interface CleanCityDao {
  @Upsert suspend fun upsertSettings(settings:DashboardSettings)
  @Query("DELETE FROM dashboard_transactions WHERE id=:id") suspend fun deleteTransaction(id:Long)
  @Query("SELECT * FROM dashboard_transactions ORDER BY transactionDate DESC,id DESC") suspend fun getAllTransactions():List<DashboardTransaction>
- @Query("SELECT c.id AS id,c.name AS name,c.phone AS phone,c.monthlyChargePaisa AS monthlyChargePaisa,COALESCE(SUM(e.debitPaisa-e.creditPaisa),0) AS balancePaisa,c.customerType AS customerType,c.isActive AS isActive FROM ledger_customers c LEFT JOIN ledger_entries e ON e.customerId=c.id GROUP BY c.id ORDER BY balancePaisa DESC,c.name") fun observeCustomerBalances():Flow<List<CustomerBalance>>
+ @Query("SELECT c.id AS id,c.name AS name,c.phone AS phone,c.monthlyChargePaisa AS monthlyChargePaisa,COALESCE(SUM(e.debitPaisa-e.creditPaisa),0) AS balancePaisa,c.customerType AS customerType,c.isActive AS isActive,c.createdAt AS createdAt FROM ledger_customers c LEFT JOIN ledger_entries e ON e.customerId=c.id GROUP BY c.id ORDER BY balancePaisa DESC,c.name") fun observeCustomerBalances():Flow<List<CustomerBalance>>
  @Query("SELECT COALESCE(SUM(debitPaisa-creditPaisa),0) FROM ledger_entries") fun observeTotalDue():Flow<Long>
  @Query("SELECT COALESCE(SUM(debitPaisa),0) FROM ledger_entries") fun observeTotalDebit():Flow<Long>
  @Query("SELECT COALESCE(SUM(creditPaisa),0) FROM ledger_entries") fun observeTotalCredit():Flow<Long>
