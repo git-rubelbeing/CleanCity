@@ -526,12 +526,17 @@ private fun OperationEditorDialog(module: String, record: OperationRecord?, onDi
         titleContentColor = Ink,
         textContentColor = Ink,
         tonalElevation = 6.dp,
-        title = { Text(if (record == null) "নতুন তথ্য" else "তথ্য সম্পাদনা", color = Ink, fontWeight = FontWeight.Bold) },
+        title = {
+            Column {
+                Text(if (record == null) "নতুন তথ্য" else "তথ্য সম্পাদনা", color = Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                Spacer(Modifier.height(12.dp))
+            }
+        },
         text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CleanInput(title, { title = it }, "শিরোনাম / নাম")
-            CleanInput(details, { details = it }, "বিস্তারিত / নোট")
-            CleanInput(date, { date = it }, "তারিখ (YYYY-MM-DD)")
+        Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            CleanInput(title, { title = it }, "শিরোনাম / নাম", placeholderText = "নাম লিখুন")
+            CleanInput(details, { details = it }, "বিস্তারিত / নোট", placeholderText = "বিস্তারিত লিখুন", multiline = true)
+            CleanInput(date, { date = it }, "তারিখ (YYYY-MM-DD)", placeholderText = "উদাহরণ: 2026-12-13")
             Box {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("অবস্থা: $status") }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -693,21 +698,51 @@ private fun PaymentDialog(customer: CustomerBalance?, amount: String, note: Stri
 }
 
 @Composable
-private fun CleanInput(value: String, onValue: (String) -> Unit, label: String) {
-    OutlinedTextField(value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label, color = Teal) }, singleLine = true,
+private fun CleanInput(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    placeholderText: String? = null,
+    multiline: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValue,
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+        label = {
+            Text(
+                label,
+                modifier = Modifier.background(Color.White).padding(horizontal = 4.dp),
+                color = Teal
+            )
+        },
+        placeholder = placeholderText?.let { hint -> { Text(hint, color = Muted) } },
+        singleLine = !multiline,
+        minLines = if (multiline) 2 else 1,
+        maxLines = if (multiline) 3 else 1,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Ink, unfocusedTextColor = Ink, disabledTextColor = Ink,
-            focusedBorderColor = Teal, unfocusedBorderColor = Line,
-            focusedLabelColor = Teal, unfocusedLabelColor = Muted,
-            cursorColor = Teal, selectionColors = TextSelectionColors(
-                handleColor = Teal,
-                backgroundColor = Teal.copy(alpha = 0.25f)
+            focusedTextColor = Color(0xFF111827),
+            unfocusedTextColor = Color(0xFF111827),
+            disabledTextColor = Color(0xFF111827),
+            focusedPlaceholderColor = Color(0xFF6B7280),
+            unfocusedPlaceholderColor = Color(0xFF6B7280),
+            disabledPlaceholderColor = Color(0xFF6B7280),
+            focusedBorderColor = Teal,
+            unfocusedBorderColor = Line,
+            focusedLabelColor = Teal,
+            unfocusedLabelColor = Color(0xFF4B5563),
+            cursorColor = Teal,
+            selectionColors = TextSelectionColors(
+                handleColor = Color(0xFF0F766E),
+                backgroundColor = Color(0xFF374151).copy(alpha = 0.16f)
             ),
-            focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White,
             disabledContainerColor = Color.White
         ),
-        shape = RoundedCornerShape(12.dp))
+        shape = RoundedCornerShape(12.dp)
+    )
 }
 
 @Composable
