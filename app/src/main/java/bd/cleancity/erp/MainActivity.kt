@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,6 +55,11 @@ private fun CleanCityApp() {
     val scope = rememberCoroutineScope()
     val customers by dao.observeCustomerBalances().collectAsState(initial = emptyList())
     val totalDue by dao.observeTotalDue().collectAsState(initial = 0L)
+    val totalDebit by dao.observeTotalDebit().collectAsState(initial = 0L)
+    val totalCredit by dao.observeTotalCredit().collectAsState(initial = 0L)
+    val recentLedger by dao.observeRecentLedger().collectAsState(initial = emptyList())
+    var showEdit by remember { mutableStateOf(false) }
+    LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
     var screen by remember { mutableStateOf(Screen.HOME) }
     var selected by remember { mutableStateOf<CustomerBalance?>(null) }
     var showAdd by remember { mutableStateOf(false) }
@@ -68,7 +74,7 @@ private fun CleanCityApp() {
             bottomBar = { BottomNavigation(screen) { screen = it } }
         ) { insets ->
             when (screen) {
-                Screen.HOME -> DashboardScreen(customers, totalDue, notice, Modifier.padding(insets),
+                Screen.HOME -> DashboardScreen(customers, totalDue, totalDebit, totalCredit, recentLedger, notice, Modifier.padding(insets),
                     onAdd = { showAdd = true },
                     onCustomer = { selected = it; screen = Screen.CUSTOMER_DETAIL },
                     onNavigate = { screen = it })
@@ -76,7 +82,7 @@ private fun CleanCityApp() {
                     onAdd = { showAdd = true }, onCustomer = { selected = it; screen = Screen.CUSTOMER_DETAIL })
                 Screen.CUSTOMER_DETAIL -> CustomerDetailScreen(selected, Modifier.padding(insets),
                     onBack = { screen = Screen.CUSTOMERS },
-                    onPayment = { paymentAmount = ""; paymentNote = ""; showPayment = true })
+                    onPayment = { paymentAmount = ""; paymentNote = ""; showPayment = true }, onEdit = { showEdit = true })
                 Screen.BILLING -> BillingScreen(customers, Modifier.padding(insets),
                     onReceive = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
                 Screen.PAYMENT -> PaymentLanding(customers, Modifier.padding(insets),
@@ -90,7 +96,7 @@ private fun CleanCityApp() {
 
     if (showAdd) AddCustomerDialog(onDismiss = { showAdd = false }, onSave = { name, phone, fee, opening ->
         scope.launch {
-            val id = dao.insertCustomer(LedgerCustomer(name = name, phone = phone, monthlyChargePaisa = fee))
+            val id = dao.insertCustomer(LedgerCustomer(name = name, phone = phone, monthlyChargePaisa = fee, customerType = "HOUSEHOLD"))
             val today = LocalDate.now().toString()
             val month = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-yyyy"))
             dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "MONTHLY_BILL", description = "চলতি মাসের বিল • $month", debitPaisa = fee))
@@ -100,6 +106,8 @@ private fun CleanCityApp() {
             screen = Screen.CUSTOMERS
         }
     })
+
+    if (showEdit && selected != null) EditCustomerDialog(selected!!, onDismiss = { showEdit = false }, onSave = { updated -> scope.launch { dao.updateCustomer(updated); selected = selected?.copy(name = updated.name, phone = updated.phone, monthlyChargePaisa = updated.monthlyChargePaisa, customerType = updated.customerType); showEdit = false; notice = "গ্রাহকের তথ্য আপডেট হয়েছে" } })
 
     if (showPayment) PaymentDialog(
         customer = selected,
@@ -125,7 +133,7 @@ private fun CleanCityApp() {
 
 @Composable
 private fun DashboardScreen(
-    customers: List<CustomerBalance>, totalDue: Long, notice: String, modifier: Modifier = Modifier,
+    customers: List<CustomerBalance>, totalDue: Long, totalDebit: Long, totalCredit: Long, recentLedger: List<LedgerEntry>, notice: String, modifier: Modifier = Modifier,
     onAdd: () -> Unit, onCustomer: (CustomerBalance) -> Unit, onNavigate: (Screen) -> Unit
 ) {
     val due = customers.filter { it.balancePaisa > 0 }
@@ -227,7 +235,7 @@ private fun CustomerListScreen(customers: List<CustomerBalance>, modifier: Modif
 }
 
 @Composable
-private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier, onBack: () -> Unit, onPayment: () -> Unit) {
+private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier, onBack: () -> Unit, onPayment: () -> Unit, onEdit: () -> Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         TextButton(onClick = onBack) { Text("← গ্রাহক তালিকা", color = Teal) }
         ScreenHeading("গ্রাহকের বিবরণ", "Customer Details")
@@ -235,7 +243,7 @@ private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier,
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(customer?.name ?: "গ্রাহক নির্বাচন করুন", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(customer?.phone.orEmpty(), color = Muted)
+                Text(customer?.phone.orEmpty(), color = Muted)\n                Text("শ্রেণি: ${customer?.customerType ?: "—"}", color = Muted, fontSize = 12.sp)\n                TextButton(onClick = onEdit) { Text("✎ গ্রাহক সম্পাদনা", color = Teal) }
                 Divider(color = Line)
                 DetailRow("মাসিক চার্জ", "৳ ${money.format((customer?.monthlyChargePaisa ?: 0L) / 100.0)}")
                 DetailRow("বর্তমান বকেয়া", "৳ ${money.format((customer?.balancePaisa ?: 0L) / 100.0)}")
