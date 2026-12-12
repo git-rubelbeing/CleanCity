@@ -94,9 +94,9 @@ private fun CleanCityApp() {
         }
     }
 
-    if (showAdd) AddCustomerDialog(onDismiss = { showAdd = false }, onSave = { name, phone, fee, opening ->
+    if (showAdd) AddCustomerDialog(onDismiss = { showAdd = false }, onSave = { name, phone, fee, opening, category ->
         scope.launch {
-            val id = dao.insertCustomer(LedgerCustomer(name = name, phone = phone, monthlyChargePaisa = fee, customerType = "HOUSEHOLD"))
+            val id = dao.insertCustomer(LedgerCustomer(name = name, phone = phone, monthlyChargePaisa = fee, customerType = category))
             val today = LocalDate.now().toString()
             val month = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-yyyy"))
             dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "MONTHLY_BILL", description = "চলতি মাসের বিল • $month", debitPaisa = fee))
@@ -402,7 +402,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
-private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Long, Long) -> Unit) {
+private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Long, Long, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var monthly by remember { mutableStateOf("") }
@@ -421,7 +421,7 @@ private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Lo
         val fee = monthly.toBigDecimalOrNull()
         val old = opening.toBigDecimalOrNull()
         if (name.isBlank() || fee == null || fee <= java.math.BigDecimal.ZERO || old == null || old < java.math.BigDecimal.ZERO) error = "নাম, চার্জ ও বকেয়ার সঠিক পরিমাণ দিন"
-        else onSave(name.trim(), phone.trim(), fee.multiply(java.math.BigDecimal(100)).longValueExact(), old.multiply(java.math.BigDecimal(100)).longValueExact())
+        else onSave(name.trim(), phone.trim(), fee.multiply(java.math.BigDecimal(100)).longValueExact(), old.multiply(java.math.BigDecimal(100)).longValueExact(), category)
     }) { Text("সংরক্ষণ", color = Teal) } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
 }
 
