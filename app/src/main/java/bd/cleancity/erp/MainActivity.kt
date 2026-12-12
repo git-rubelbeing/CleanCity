@@ -336,7 +336,6 @@ private fun CustomerDetailScreen(customer: CustomerBalance?, ledger: List<Ledger
 }
 
 @Composable
-@Composable
 private fun BillingScreen(customers: List<CustomerBalance>, dao: CleanCityDao, modifier: Modifier, onReceive: (CustomerBalance) -> Unit) {
     var yearText by remember { mutableStateOf(LocalDate.now().year.toString()) }
     var monthText by remember { mutableStateOf(LocalDate.now().monthValue.toString().padStart(2, '0')) }
