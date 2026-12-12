@@ -26,6 +26,8 @@ interface CleanCityDao {
  @Query("SELECT COUNT(*) FROM ledger_entries WHERE customerId=:customerId AND entryType='MONTHLY_BILL' AND description LIKE :monthKey") suspend fun countMonthlyBill(customerId:Long,monthKey:String):Int
  @Query("SELECT * FROM ledger_customers WHERE isActive=1 ORDER BY id") suspend fun getActiveCustomers():List<LedgerCustomer>
  @Query("SELECT COUNT(*) FROM ledger_customers") suspend fun countCustomers():Int
+ @Query("SELECT * FROM ledger_customers WHERE phone=:phone LIMIT 1") suspend fun findCustomerByPhone(phone:String):LedgerCustomer?
+ @Query("SELECT COUNT(*) FROM ledger_entries WHERE customerId=:customerId AND entryType=:entryType AND description=:description") suspend fun countLedgerEntry(customerId:Long,entryType:String,description:String):Int
  @Query("SELECT * FROM operation_records WHERE module=:module ORDER BY recordDate DESC,id DESC") fun observeOperations(module:String):Flow<List<OperationRecord>>
  @Insert suspend fun insertOperation(record:OperationRecord):Long
  @Update suspend fun updateOperation(record:OperationRecord)
