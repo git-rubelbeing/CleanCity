@@ -1,93 +1,44 @@
 package bd.cleancity.erp
 
-import android.content.Context
 import android.os.Bundle
-import org.json.JSONArray
-import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import bd.cleancity.erp.data.*
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val Teal = Color(0xFF0F766E)
-private val TealDark = Color(0xFF115E59)
+private val Mint = Color(0xFFCCFBF1)
 private val Page = Color(0xFFF0FDFA)
 private val Ink = Color(0xFF111827)
-private val Muted = Color(0xFF52635F)
-private val Mint = Color(0xFFCCFBF1)
-private val SoftBlue = Color(0xFFEAF1FF)
-
-private data class ErpModule(
-    val title: String,
-    val english: String,
-    val description: String,
-    val actions: List<String>
-)
-
-private val erpModules = listOf(
-    ErpModule("গ্রাহক ও ভবন", "Customer & Property", "ভবন, ফ্ল্যাট, গ্রাহক এবং সার্ভিস অ্যাকাউন্ট ব্যবস্থাপনা।", listOf("গ্রাহক তালিকা", "নতুন গ্রাহক", "ভবন ও ফ্ল্যাট")),
-    ErpModule("বিল ও পেমেন্ট", "Billing & Payments", "মাসিক বিল, বকেয়া, আংশিক পেমেন্ট এবং রসিদ ব্যবস্থাপনা।", listOf("বিলের তালিকা", "পেমেন্ট গ্রহণ", "বকেয়া রিপোর্ট")),
-    ErpModule("দৈনিক সংগ্রহ", "Door-to-door Collection", "দৈনিক রুট, কর্মী অ্যাসাইনমেন্ট এবং সংগ্রহের অবস্থা।", listOf("আজকের কাজ", "রুট ও দায়িত্ব", "মিসড সংগ্রহ")),
-    ErpModule("অভিযোগ", "Complaints", "অভিযোগ গ্রহণ, যাচাই, দায়িত্ব প্রদান, সমাধান ও ফিডব্যাক।", listOf("নতুন অভিযোগ", "চলমান অভিযোগ", "বন্ধ / পুনরায় খোলা")),
-    ErpModule("কর্মী ও উপস্থিতি", "HR & Attendance", "কর্মী, শিফট, উপস্থিতি, ছুটি এবং বেতন ব্যবস্থাপনা।", listOf("কর্মী তালিকা", "উপস্থিতি", "ছুটি ও বেতন")),
-    ErpModule("বর্জ্য ব্যবস্থাপনা", "Waste Management", "বর্জ্যের ধরন, পরিমাণ, সংগ্রহ এবং স্থানান্তরের রেকর্ড।", listOf("বর্জ্য রেকর্ড", "বর্জ্যের ধরন", "স্থানান্তর রেকর্ড")),
-    ErpModule("যানবাহন", "Fleet", "যানবাহন, চালক, রুট, জ্বালানি ও রক্ষণাবেক্ষণ।", listOf("যানবাহন তালিকা", "ট্রিপ রেকর্ড", "মেইনটেন্যান্স")),
-    ErpModule("রিপোর্ট", "Reports", "বিলিং, সংগ্রহ, কর্মী, বর্জ্য এবং আর্থিক প্রতিবেদন।", listOf("দৈনিক রিপোর্ট", "বকেয়া রিপোর্ট", "সংগ্রহ রিপোর্ট"))
-)
-
-private fun fieldsFor(module: ErpModule, action: String): List<String> = when (module.title) {
-    "গ্রাহক ও ভবন" -> if (action.contains("ভবন")) listOf("ভবন / হোল্ডিং নম্বর", "ঠিকানা / এলাকা", "ফ্ল্যাট সংখ্যা") else listOf("গ্রাহকের নাম", "মোবাইল নম্বর", "ভবন / ফ্ল্যাট নম্বর")
-    "বিল ও পেমেন্ট" -> if (action.contains("পেমেন্ট")) listOf("গ্রাহক / বিল নম্বর", "টাকার পরিমাণ (BDT)", "পেমেন্ট মাধ্যম") else listOf("গ্রাহক / বিল নম্বর", "বিলের মাস", "টাকার পরিমাণ (BDT)")
-    "দৈনিক সংগ্রহ" -> listOf("গ্রাহক / ভবন", "কর্মী / রুট", "সংগ্রহের অবস্থা")
-    "অভিযোগ" -> listOf("অভিযোগকারীর নাম", "মোবাইল / ঠিকানা", "অভিযোগের বিবরণ / অবস্থা")
-    "কর্মী ও উপস্থিতি" -> if (action.contains("উপস্থিতি")) listOf("কর্মীর নাম / ID", "তারিখ", "উপস্থিতির অবস্থা") else listOf("কর্মীর নাম", "মোবাইল নম্বর", "পদবি / বেতন")
-    "বর্জ্য ব্যবস্থাপনা" -> listOf("বর্জ্যের ধরন", "পরিমাণ / ওজন", "এলাকা / গন্তব্য")
-    "যানবাহন" -> listOf("গাড়ির নম্বর", "চালক / রুট", "ট্রিপ / জ্বালানি / সার্ভিস তথ্য")
-    else -> listOf("রিপোর্টের নাম", "তারিখ / সময়কাল", "মন্তব্য")
-}
+private val Muted = Color(0xFF6B7280)
+private val Line = Color(0xFFE2E8F0)
+private val Red = Color(0xFFDC2626)
+private val Green = Color(0xFF15803D)
+private val money: NumberFormat = NumberFormat.getNumberInstance(Locale("en", "BD"))
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_DETAIL, BILLING, PAYMENT, COLLECTION, COMPLAINTS, MORE }
+private data class ModuleLink(val title: String, val subtitle: String, val glyph: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,403 +48,397 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun CleanCityApp() {
-    var showDashboard by remember { mutableStateOf(false) }
-    var selectedModule by remember { mutableStateOf<ErpModule?>(null) }
-    var selectedAction by remember { mutableStateOf<String?>(null) }
-    val colors = lightColorScheme(
-        primary = Teal, onPrimary = Color.White, secondary = TealDark,
-        background = Page, surface = Color.White, onSurface = Ink, onBackground = Ink,
-        tertiary = Color(0xFF3157A4), surfaceVariant = Mint, onSurfaceVariant = Muted
-    )
-    MaterialTheme(colorScheme = colors) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Page) {
-            when {
-                selectedModule != null && selectedAction != null -> ActionScreen(
-                    module = selectedModule!!,
-                    action = selectedAction!!,
-                    onBack = { selectedAction = null }
-                )
-                selectedModule != null -> ModuleScreen(
-                    module = selectedModule!!,
-                    onBack = { selectedModule = null },
-                    onActionClick = { selectedAction = it }
-                )
-                showDashboard -> DashboardScreen(
-                    onBack = { showDashboard = false },
-                    onModuleClick = { selectedModule = it }
-                )
-                else -> WelcomeScreen(onStart = { showDashboard = true })
-            }
-        }
-    }
-}
+private fun CleanCityApp() {
+    val context = LocalContext.current
+    val dao = remember { CleanCityDatabase.getInstance(context).cleanCityDao() }
+    val scope = rememberCoroutineScope()
+    val customers by dao.observeCustomerBalances().collectAsState(initial = emptyList())
+    val totalDue by dao.observeTotalDue().collectAsState(initial = 0L)
+    var screen by remember { mutableStateOf(Screen.HOME) }
+    var selected by remember { mutableStateOf<CustomerBalance?>(null) }
+    var showAdd by remember { mutableStateOf(false) }
+    var showPayment by remember { mutableStateOf(false) }
+    var paymentAmount by remember { mutableStateOf("") }
+    var paymentNote by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
 
-@Composable
-private fun WelcomeScreen(onStart: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Page).padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("CleanCity", color = TealDark, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        Text("বর্জ্য সংগ্রহ, গ্রাহক ব্যবস্থাপনা ও সার্ভিস বিলিং", color = Muted, fontSize = 17.sp)
-        Spacer(Modifier.height(28.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-        ) {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("CleanCity প্রস্তুত", color = TealDark, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "শুরু করুন চাপলে অফিস ড্যাশবোর্ড খুলবে। এই সংস্করণে মডিউলের ফর্মে তথ্য যোগ, তালিকা দেখা ও মুছে ফেলা যাবে।",
-                    color = Ink, fontSize = 16.sp, lineHeight = 25.sp
-                )
-                Text("স্থানীয় ডিভাইসে অফলাইন ডেটা", color = Muted, fontSize = 14.sp)
-                Text("মুদ্রা: BDT  •  ভাষা: বাংলা / English", color = Muted, fontSize = 14.sp)
+    MaterialTheme(colorScheme = lightColorScheme(primary = Teal, onPrimary = Color.White, background = Page, surface = Color.White, onSurface = Ink, secondary = Teal)) {
+        Scaffold(
+            containerColor = Page,
+            bottomBar = { BottomNavigation(screen) { screen = it } }
+        ) { insets ->
+            when (screen) {
+                Screen.HOME -> DashboardScreen(customers, totalDue, notice, Modifier.padding(insets),
+                    onAdd = { showAdd = true },
+                    onCustomer = { selected = it; screen = Screen.CUSTOMER_DETAIL },
+                    onNavigate = { screen = it })
+                Screen.CUSTOMERS -> CustomerListScreen(customers, Modifier.padding(insets),
+                    onAdd = { showAdd = true }, onCustomer = { selected = it; screen = Screen.CUSTOMER_DETAIL })
+                Screen.CUSTOMER_DETAIL -> CustomerDetailScreen(selected, Modifier.padding(insets),
+                    onBack = { screen = Screen.CUSTOMERS },
+                    onPayment = { paymentAmount = ""; paymentNote = ""; showPayment = true })
+                Screen.BILLING -> BillingScreen(customers, Modifier.padding(insets),
+                    onReceive = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
+                Screen.PAYMENT -> PaymentLanding(customers, Modifier.padding(insets),
+                    onSelect = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
+                Screen.COLLECTION -> CollectionScreen(Modifier.padding(insets))
+                Screen.COMPLAINTS -> ComplaintsScreen(Modifier.padding(insets))
+                Screen.MORE -> MoreScreen(Modifier.padding(insets)) { screen = it }
             }
         }
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Teal)
-        ) { Text("শুরু করুন", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
-}
 
-@Composable
-private fun DashboardScreen(onBack:()->Unit,onModuleClick:(ErpModule)->Unit){
- val context=LocalContext.current
- val dao=remember{bd.cleancity.erp.data.CleanCityDatabase.getInstance(context).cleanCityDao()}
- val scope=androidx.compose.runtime.rememberCoroutineScope()
- val customers by dao.observeCustomerBalances().collectAsState(initial=emptyList())
- val totalDue by dao.observeTotalDue().collectAsState(initial=0L)
- var dialog by remember{mutableStateOf("")}
- var name by remember{mutableStateOf("")}; var phone by remember{mutableStateOf("")}
- var monthly by remember{mutableStateOf("")}; var opening by remember{mutableStateOf("0")}
- var amount by remember{mutableStateOf("")}; var selected by remember{mutableStateOf<bd.cleancity.erp.data.CustomerBalance?>(null)}
- var note by remember{mutableStateOf("")}; var message by remember{mutableStateOf("")}
- val money=java.text.NumberFormat.getNumberInstance(java.util.Locale("en","BD"))
- val today=java.time.LocalDate.now().toString()
- Column(Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("CleanCity • হিসাব খাতা",color=TealDark,fontSize=25.sp,fontWeight=FontWeight.Bold)
-  Text("গ্রাহকভিত্তিক বকেয়া ও পেমেন্ট",color=Muted,fontSize=14.sp)
-  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=TealDark)){
-   Column(Modifier.padding(18.dp)){
-    Text("মোট বকেয়া",color=Color.White,fontSize=14.sp)
-    Text("৳ ${money.format(totalDue/100.0)}",color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
-    Text("বকেয়া গ্রাহক: ${customers.count{it.balancePaisa>0}} জন",color=Color.White,fontSize=14.sp)
-   }
-  }
-  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   Button(onClick={dialog="customer"},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Teal)){Text("+ নতুন গ্রাহক")}
-   androidx.compose.material3.OutlinedButton(onClick={onBack},modifier=Modifier.weight(1f)){Text("ফিরে যান")}
-  }
-  Text("বকেয়া গ্রাহক তালিকা",color=Ink,fontSize=19.sp,fontWeight=FontWeight.Bold)
-  val due=customers.filter{it.balancePaisa>0}
-  if(due.isEmpty()) Text("কোনো বকেয়া নেই। সব হিসাব নিষ্পত্তি হয়েছে।",color=Muted)
-  due.forEach{customer->
-   Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color.White),shape=RoundedCornerShape(14.dp)){
-    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-      Column(Modifier.weight(1f)){Text(customer.name,color=TealDark,fontWeight=FontWeight.Bold,fontSize=17.sp);Text(customer.phone,color=Muted,fontSize=12.sp)}
-      Text("৳ ${money.format(customer.balancePaisa/100.0)}",color=Color(0xFFB42318),fontWeight=FontWeight.Bold,fontSize=18.sp)
-     }
-     Text("মাসিক চার্জ: ৳ ${money.format(customer.monthlyChargePaisa/100.0)}",color=Muted,fontSize=12.sp)
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Button(onClick={selected=customer;amount="";note="";dialog="payment"},modifier=Modifier.weight(1f)){Text("পেমেন্ট")}
-      androidx.compose.material3.OutlinedButton(onClick={selected=customer;amount=customer.balancePaisa.toString();note="";dialog="settlement"},modifier=Modifier.weight(1f)){Text("Settlement")}
-     }
-    }
-   }
-  }
-  Text("সব গ্রাহক",color=Ink,fontSize=19.sp,fontWeight=FontWeight.Bold)
-  customers.forEach{c->Row(Modifier.fillMaxWidth().background(Color.White,RoundedCornerShape(10.dp)).padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween){
-   Column(Modifier.weight(1f)){Text(c.name,color=Ink,fontWeight=FontWeight.SemiBold);Text(c.phone,color=Muted,fontSize=12.sp)}
-   Text(if(c.balancePaisa>0) "বকেয়া ৳${money.format(c.balancePaisa/100.0)}" else "পরিশোধিত",color=if(c.balancePaisa>0) Color(0xFFB42318) else Color(0xFF15803D),fontWeight=FontWeight.Bold)
-  }}
-  Text("অন্যান্য মডিউল",color=Ink,fontSize=18.sp,fontWeight=FontWeight.Bold)
-  erpModules.forEach{module->Card(Modifier.fillMaxWidth().clickable{onModuleClick(module)},colors=CardDefaults.cardColors(containerColor=Color.White)){Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(module.title,color=TealDark,fontWeight=FontWeight.SemiBold);Text("খুলুন ›",color=Teal)}}}
-  if(message.isNotBlank()) Text(message,color=Teal)
- }
- if(dialog=="customer") AlertDialog(onDismissRequest={dialog=""},title={Text("নতুন গ্রাহক যোগ করুন")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-  TextField(name,{name=it},label={Text("গ্রাহকের নাম")});TextField(phone,{phone=it},label={Text("মোবাইল")});TextField(monthly,{monthly=it},label={Text("মাসিক চার্জ (৳)")});TextField(opening,{opening=it},label={Text("আগের বকেয়া / Opening Balance (৳)")})
-  Text("নতুন গ্রাহকের জন্য চলতি মাসের বিল স্বয়ংক্রিয়ভাবে তৈরি হবে।",color=Muted,fontSize=12.sp)
- }},confirmButton={TextButton(onClick={
-  val fee=monthly.toBigDecimalOrNull();val old=opening.toBigDecimalOrNull()
-  if(name.isBlank()||fee==null||fee<=java.math.BigDecimal.ZERO||old==null||old<java.math.BigDecimal.ZERO) message="নাম ও সঠিক চার্জ/বকেয়া দিন"
-  else scope.launch {
-   val id=dao.insertCustomer(bd.cleancity.erp.data.LedgerCustomer(name=name.trim(),phone=phone.trim(),monthlyChargePaisa=fee.multiply(java.math.BigDecimal(100)).longValueExact()))
-   val monthLabel=java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-yyyy"))
-   dao.insertLedgerEntry(bd.cleancity.erp.data.LedgerEntry(customerId=id,entryDate=today,entryType="MONTHLY_BILL",description="চলতি মাসের বিল • $monthLabel",debitPaisa=fee.multiply(java.math.BigDecimal(100)).longValueExact()))
-   if(old>java.math.BigDecimal.ZERO) dao.insertLedgerEntry(bd.cleancity.erp.data.LedgerEntry(customerId=id,entryDate=today,entryType="OPENING_BALANCE",description="আগের বকেয়া / Opening Balance",debitPaisa=old.multiply(java.math.BigDecimal(100)).longValueExact()))
-   name="";phone="";monthly="";opening="0";message="গ্রাহক ও প্রাথমিক বিল লেজারে যোগ হয়েছে"
-  }
-  dialog=""
- }){Text("সংরক্ষণ")}},dismissButton={TextButton(onClick={dialog=""}){Text("বাতিল")}})
- if(dialog=="payment"||dialog=="settlement") AlertDialog(onDismissRequest={dialog=""},title={Text(if(dialog=="payment") "পেমেন্ট গ্রহণ" else "বকেয়া Settlement")},text={Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-  Text(selected?.name.orEmpty(),fontWeight=FontWeight.Bold)
-  TextField(amount,{amount=it},label={Text("পরিমাণ (৳)")})
-  TextField(note,{note=it},label={Text("বিবরণ / কারণ")})
-  Text("বর্তমান বকেয়া: ৳ ${money.format((selected?.balancePaisa?:0L)/100.0)}",color=Muted)
- }},confirmButton={TextButton(onClick={
-  val value=amount.toBigDecimalOrNull();val c=selected
-  if(c==null||value==null||value<=java.math.BigDecimal.ZERO) message="সঠিক টাকার পরিমাণ লিখুন"
-  else {
-   val paisa=value.multiply(java.math.BigDecimal(100)).longValueExact()
-   if(paisa>c.balancePaisa) message="পরিমাণ বর্তমান বকেয়ার চেয়ে বেশি হতে পারবে না"
-   else scope.launch{dao.insertLedgerEntry(bd.cleancity.erp.data.LedgerEntry(customerId=c.id,entryDate=today,entryType=if(dialog=="payment")"PAYMENT" else "SETTLEMENT",description=note.ifBlank{if(dialog=="payment")"গ্রাহকের পেমেন্ট" else "বকেয়া নিষ্পত্তি"},creditPaisa=paisa));message="লেজারে এন্ট্রি সংরক্ষিত হয়েছে"}
-  };dialog=""
- }){Text("সংরক্ষণ")}},dismissButton={TextButton(onClick={dialog=""}){Text("বাতিল")}})
-}
-@Composable
-private fun ModuleScreen(module: ErpModule, onBack: () -> Unit, onActionClick: (String) -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Page)
-            .verticalScroll(rememberScrollState()).padding(20.dp)
-    ) {
-        Text("CleanCity", color = TealDark, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
-        Text(module.title, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text(module.english, color = Muted, fontSize = 14.sp)
-        Spacer(Modifier.height(18.dp))
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(18.dp)) {
-                Text("এই মডিউল", color = TealDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(module.description, color = Ink, fontSize = 16.sp, lineHeight = 25.sp)
-            }
+    if (showAdd) AddCustomerDialog(onDismiss = { showAdd = false }, onSave = { name, phone, fee, opening ->
+        scope.launch {
+            val id = dao.insertCustomer(LedgerCustomer(name = name, phone = phone, monthlyChargePaisa = fee))
+            val today = LocalDate.now().toString()
+            val month = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-yyyy"))
+            dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "MONTHLY_BILL", description = "চলতি মাসের বিল • $month", debitPaisa = fee))
+            if (opening > 0) dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "OPENING_BALANCE", description = "আগের বকেয়া / Opening Balance", debitPaisa = opening))
+            notice = "গ্রাহক ও বিল লেজারে সংরক্ষিত হয়েছে"
+            showAdd = false
+            screen = Screen.CUSTOMERS
         }
-        Spacer(Modifier.height(20.dp))
-        Text("মেনু", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        module.actions.forEach { action ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable { onActionClick(action) },
-                colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(17.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(action, color = TealDark, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("খুলুন  ›", color = Teal, fontSize = 14.sp)
+    })
+
+    if (showPayment) PaymentDialog(
+        customer = selected,
+        amount = paymentAmount,
+        note = paymentNote,
+        onAmount = { paymentAmount = it },
+        onNote = { paymentNote = it },
+        onDismiss = { showPayment = false },
+        onSave = {
+            val c = selected
+            val value = paymentAmount.toBigDecimalOrNull()
+            if (c != null && value != null && value > java.math.BigDecimal.ZERO) {
+                val paisa = value.multiply(java.math.BigDecimal(100)).longValueExact()
+                if (paisa <= c.balancePaisa) scope.launch {
+                    dao.insertLedgerEntry(LedgerEntry(customerId = c.id, entryDate = LocalDate.now().toString(), entryType = "PAYMENT", description = paymentNote.ifBlank { "গ্রাহকের পেমেন্ট" }, creditPaisa = paisa))
+                    notice = "পেমেন্ট লেজারে সংরক্ষিত হয়েছে"
+                    showPayment = false
                 }
+            }
+        }
+    )
+}
+
+@Composable
+private fun DashboardScreen(
+    customers: List<CustomerBalance>, totalDue: Long, notice: String, modifier: Modifier = Modifier,
+    onAdd: () -> Unit, onCustomer: (CustomerBalance) -> Unit, onNavigate: (Screen) -> Unit
+) {
+    val due = customers.filter { it.balancePaisa > 0 }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("CleanCity", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("স্মার্ট বর্জ্য ব্যবস্থাপনা", color = Muted, fontSize = 12.sp)
+            }
+            Box(Modifier.size(40.dp).background(Mint, CircleShape), contentAlignment = Alignment.Center) {
+                Text("CC", color = Teal, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("আজকের সারসংক্ষেপ", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("bn"))), color = Teal, fontSize = 11.sp,
+                modifier = Modifier.background(Mint, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Teal), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("মোট বকেয়া", color = Color(0xFFD1FAF2), fontSize = 12.sp)
+                Text("৳ ${money.format(totalDue.coerceAtLeast(0L) / 100.0)}", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                Text("বকেয়া গ্রাহক: ${due.size} জন", color = Color(0xFFD1FAF2), fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("ড্যাশবোর্ডে ফিরুন", fontSize = 16.sp)
-        }
-    }
-}
-
-@Composable
-private fun ActionScreen(module: ErpModule, action: String, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val key = remember(module.title, action) { "records_" + module.title + "_" + action }
-    val records = remember(key) { mutableStateListOf<List<String>>().apply { addAll(loadOrSeedRecords(context, key, module, action)) } }
-    val labels = fieldsFor(module, action)
-    val inputs = remember(key) { mutableStateListOf("", "", "") }
-    var validation by remember { mutableStateOf<String?>(null) }
-    var deleteIndex by remember { mutableStateOf<Int?>(null) }
-    var detailIndex by remember { mutableStateOf<Int?>(null) }
-
-    Column(
-        modifier = Modifier.fillMaxSize().background(Page)
-            .verticalScroll(rememberScrollState()).padding(20.dp)
-    ) {
-        Text("CleanCity", color = TealDark, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(14.dp))
-        Text(action, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text(module.title + " • " + module.english, color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(18.dp))
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("নতুন তথ্য যোগ করুন", color = TealDark, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("নিচের সংরক্ষিত নমুনা রেকর্ড দেখে ফর্ম পরীক্ষা করুন।", color = Muted, fontSize = 13.sp)
-                labels.forEachIndexed { index, label ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(label, color = TealDark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        // Explicitly force both the editable text and its inherited
-                        // content style to dark ink; keep the field surface pure white.
-                        androidx.compose.runtime.CompositionLocalProvider(
-                            androidx.compose.material3.LocalTextStyle provides TextStyle(
-                                color = Color(0xFF111111),
-                                fontSize = 16.sp
-                            ),
-                            androidx.compose.material3.LocalContentColor provides Color(0xFF111111)
-                        ) {
-                            TextField(
-                                value = inputs[index],
-                                onValueChange = { inputs[index] = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = index != 2,
-                                textStyle = TextStyle(
-                                    color = Color(0xFF111111),
-                                    fontSize = 16.sp
-                                ),
-                                placeholder = {
-                                    Text("এখানে লিখুন...", color = Color(0xFF6B7280), fontSize = 16.sp)
-                                },
-                                colors = TextFieldDefaults.colors(
-                                    focusedTextColor = Color(0xFF111111),
-                                    unfocusedTextColor = Color(0xFF111111),
-                                    disabledTextColor = Color(0xFF6B7280),
-                                    errorTextColor = Color(0xFFB3261E),
-                                    focusedContainerColor = Color.White,
-                                    unfocusedContainerColor = Color.White,
-                                    disabledContainerColor = Color(0xFFF3F4F6),
-                                    cursorColor = Teal,
-                                    focusedIndicatorColor = Teal,
-                                    unfocusedIndicatorColor = Teal,
-                                    focusedPlaceholderColor = Color(0xFF6B7280),
-                                    unfocusedPlaceholderColor = Color(0xFF6B7280)
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                        }
-                    }
-                }
-                if (validation != null) Text(validation!!, color = Color(0xFFB3261E), fontSize = 13.sp)
-                Button(
-                    onClick = {
-                        if (inputs.all { it.isNotBlank() }) {
-                            val item = inputs.toList()
-                            records.add(0, item)
-                            saveRecords(context, key, records)
-                            for (i in inputs.indices) inputs[i] = ""
-                            validation = "তথ্য এই ফোনে সংরক্ষণ হয়েছে।"
-                        } else {
-                            validation = "সব ঘর পূরণ করুন।"
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Color.White)
-                ) { Text("তথ্য সংরক্ষণ করুন", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("মোট গ্রাহক", money.format(customers.size), "♙", Modifier.weight(1f))
+            MetricCard("আজ সংগ্রহ", "—", "♻", Modifier.weight(1f))
+            MetricCard("অভিযোগ", "—", "!", Modifier.weight(1f))
         }
         Spacer(Modifier.height(18.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("সংরক্ষিত তথ্য", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text("মোট: ${records.size}", color = Teal, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("বকেয়া গ্রাহক", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("সব দেখুন →", color = Teal, fontSize = 11.sp, modifier = Modifier.clickable { onNavigate(Screen.CUSTOMERS) })
         }
         Spacer(Modifier.height(8.dp))
-        if (records.isEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Text("এখনো কোনো তথ্য যোগ করা হয়নি। উপরের ফর্ম পূরণ করে সংরক্ষণ করুন।", modifier = Modifier.padding(16.dp), color = Muted)
+        if (due.isEmpty()) EmptyCard("এখনো কোনো বকেয়া গ্রাহক নেই।")
+        due.take(5).forEach { CustomerDueCard(it) { onCustomer(it) } }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("দ্রুত কাজ", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onAdd) { Text("+ গ্রাহক যোগ", color = Teal) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickAction("বিলিং", "৳", Modifier.weight(1f)) { onNavigate(Screen.BILLING) }
+            QuickAction("সংগ্রহ", "♻", Modifier.weight(1f)) { onNavigate(Screen.COLLECTION) }
+            QuickAction("অভিযোগ", "!", Modifier.weight(1f)) { onNavigate(Screen.COMPLAINTS) }
+        }
+        if (notice.isNotBlank()) Text(notice, color = Green, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, glyph: String, modifier: Modifier = Modifier) {
+    Card(modifier.height(94.dp), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.fillMaxSize().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, color = Muted, fontSize = 10.sp)
+            Text(value, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(glyph, color = Teal, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun CustomerDueCard(customer: CustomerBalance, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).background(Mint, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Text("♙", color = Teal, fontSize = 18.sp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(customer.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(customer.phone, color = Muted, fontSize = 10.sp)
             }
-        } else {
-            records.forEachIndexed { index, record ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable { detailIndex = index },
-                    colors = CardDefaults.cardColors(containerColor = if (index % 2 == 0) Color.White else Mint),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text(record.firstOrNull().orEmpty().ifBlank { "রেকর্ড #${index + 1}" }, color = TealDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        record.drop(1).take(1).forEach { Text(it, color = Ink, fontSize = 14.sp) }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("বিস্তারিত দেখতে চাপ দিন  ›", color = Teal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            TextButton(onClick = { deleteIndex = index }) { Text("মুছুন", color = Color(0xFFB3261E)) }
-                        }
+            Text("৳ ${money.format(customer.balancePaisa / 100.0)}", color = Red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun CustomerListScreen(customers: List<CustomerBalance>, modifier: Modifier, onAdd: () -> Unit, onCustomer: (CustomerBalance) -> Unit) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        ScreenHeading("গ্রাহক তালিকা", "Customers & Properties")
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("+ নতুন গ্রাহক যোগ করুন") }
+        Spacer(Modifier.height(12.dp))
+        Text("মোট গ্রাহক: ${customers.size}", color = Muted, fontSize = 12.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(customers, key = { it.id }) { c ->
+                CustomerDueCard(c) { onCustomer(c) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier, onBack: () -> Unit, onPayment: () -> Unit) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        TextButton(onClick = onBack) { Text("← গ্রাহক তালিকা", color = Teal) }
+        ScreenHeading("গ্রাহকের বিবরণ", "Customer Details")
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(customer?.name ?: "গ্রাহক নির্বাচন করুন", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(customer?.phone.orEmpty(), color = Muted)
+                Divider(color = Line)
+                DetailRow("মাসিক চার্জ", "৳ ${money.format((customer?.monthlyChargePaisa ?: 0L) / 100.0)}")
+                DetailRow("বর্তমান বকেয়া", "৳ ${money.format((customer?.balancePaisa ?: 0L) / 100.0)}")
+                Text(if ((customer?.balancePaisa ?: 0L) > 0) "বকেয়া আছে" else "পরিশোধিত", color = if ((customer?.balancePaisa ?: 0L) > 0) Red else Green, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Button(onClick = onPayment, enabled = customer != null && (customer.balancePaisa > 0), modifier = Modifier.fillMaxWidth()) { Text("পেমেন্ট গ্রহণ") }
+        Spacer(Modifier.height(12.dp))
+        Text("লেনদেনের ইতিহাস", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text("প্রতিটি বিল, পেমেন্ট ও Opening Balance লেজারে সংরক্ষিত থাকে।", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun BillingScreen(customers: List<CustomerBalance>, modifier: Modifier, onReceive: (CustomerBalance) -> Unit) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        ScreenHeading("বিলিং", "Invoices & Outstanding")
+        Spacer(Modifier.height(14.dp))
+        SummaryStrip("মোট বকেয়া গ্রাহক", customers.count { it.balancePaisa > 0 }.toString())
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(customers.filter { it.balancePaisa > 0 }, key = { it.id }) { c ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        DetailRow(c.name, "৳ ${money.format(c.balancePaisa / 100.0)}")
+                        Text(c.phone, color = Muted, fontSize = 11.sp)
+                        TextButton(onClick = { onReceive(c) }) { Text("পেমেন্ট গ্রহণ →", color = Teal) }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = TealDark, contentColor = Color.White)) {
-            Text("মডিউলে ফিরে যান", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
+    }
+}
+
+@Composable
+private fun PaymentLanding(customers: List<CustomerBalance>, modifier: Modifier, onSelect: (CustomerBalance) -> Unit) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        ScreenHeading("পেমেন্ট গ্রহণ", "Receive Payment")
         Spacer(Modifier.height(12.dp))
-    }
-
-    if (detailIndex != null) {
-        val detailRecord = records.getOrNull(detailIndex!!)
-        if (detailRecord != null) {
-            AlertDialog(
-                onDismissRequest = { detailIndex = null },
-                title = { Text("সম্পূর্ণ রেকর্ড", color = TealDark, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(action, color = Muted, fontSize = 13.sp)
-                        detailRecord.forEachIndexed { fieldIndex, value ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Mint), shape = RoundedCornerShape(10.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                    Text(labels.getOrElse(fieldIndex) { "তথ্য ${fieldIndex + 1}" }, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(value.ifBlank { "—" }, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { detailIndex = null }) { Text("বন্ধ করুন", color = Teal) } },
-                dismissButton = { TextButton(onClick = { deleteIndex = detailIndex; detailIndex = null }) { Text("রেকর্ড মুছুন", color = Color(0xFFB3261E)) } }
-            )
+        Text("যে গ্রাহকের পেমেন্ট নেবেন তাকে নির্বাচন করুন", color = Muted, fontSize = 13.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(customers.filter { it.balancePaisa > 0 }, key = { it.id }) { c -> CustomerDueCard(c) { onSelect(c) } }
         }
     }
+}
 
-    if (deleteIndex != null) {
-        AlertDialog(
-            onDismissRequest = { deleteIndex = null },
-            title = { Text("রেকর্ড মুছবেন?") },
-            text = { Text("এই ফোনের সংরক্ষিত তালিকা থেকে তথ্যটি মুছে যাবে।") },
-            confirmButton = {
-                TextButton(onClick = {
-                    records.removeAt(deleteIndex!!)
-                    saveRecords(context, key, records)
-                    deleteIndex = null
-                }) { Text("মুছে ফেলুন") }
-            },
-            dismissButton = { TextButton(onClick = { deleteIndex = null }) { Text("বাতিল") } }
-        )
+@Composable
+private fun CollectionScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        ScreenHeading("বর্জ্য সংগ্রহ", "Waste Collection")
+        Spacer(Modifier.height(12.dp))
+        SummaryStrip("আজকের সংগ্রহ", "দৈনিক রুট")
+        Spacer(Modifier.height(12.dp))
+        listOf(ModuleLink("গৃহস্থালি বর্জ্য", "Household • বাসাবাড়ি", "⌂"), ModuleLink("বাণিজ্যিক বর্জ্য", "Commercial • দোকান ও অফিস", "▦"), ModuleLink("পুনর্ব্যবহারযোগ্য", "Recyclable • পৃথক সংগ্রহ", "♻")).forEach { ModuleTile(it) }
+        Text("সংগ্রহ রেকর্ড যুক্ত করার জন্য কর্মী ও রুট নির্ধারণ করুন।", color = Muted, fontSize = 12.sp)
     }
 }
 
-private fun loadRecords(context: Context, key: String): List<List<String>> {
-    val raw = context.getSharedPreferences("cleancity_local_data", Context.MODE_PRIVATE).getString(key, "[]") ?: "[]"
-    return try {
-        val array = JSONArray(raw)
-        (0 until array.length()).map { index ->
-            val row = array.getJSONArray(index)
-            (0 until row.length()).map { row.optString(it, "") }
+@Composable
+private fun ComplaintsScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        ScreenHeading("অভিযোগ", "Complaints & Service Requests")
+        Spacer(Modifier.height(12.dp))
+        SummaryStrip("অভিযোগ ব্যবস্থাপনা", "নতুন → যাচাই → সমাধান")
+        Spacer(Modifier.height(12.dp))
+        listOf(ModuleLink("নতুন অভিযোগ", "গ্রাহকের অভিযোগ নথিভুক্ত করুন", "+"), ModuleLink("চলমান অভিযোগ", "দায়িত্বপ্রাপ্ত কর্মী ও অগ্রগতি", "…"), ModuleLink("সমাধান হয়েছে", "সমাধান ও গ্রাহক ফিডব্যাক", "✓")).forEach { ModuleTile(it) }
+    }
+}
+
+@Composable
+private fun MoreScreen(modifier: Modifier, navigate: (Screen) -> Unit) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        ScreenHeading("আরও", "Operations & Administration")
+        Spacer(Modifier.height(12.dp))
+        listOf(
+            ModuleLink("কর্মী ও উপস্থিতি", "HR • Staff & Attendance", "♙"),
+            ModuleLink("যানবাহন", "Fleet • Trips & Maintenance", "▣"),
+            ModuleLink("ইনভেন্টরি", "Inventory & Supplies", "□"),
+            ModuleLink("ফাইন্যান্স", "Finance & Expenses", "৳"),
+            ModuleLink("রিপোর্ট", "Reports & Analytics", "▤"),
+            ModuleLink("অ্যাডমিন সেটিংস", "Admin & Security", "⚙"),
+            ModuleLink("সিঙ্ক অবস্থা", "Offline Sync • Connected devices", "↻")
+        ).forEach { ModuleTile(it) }
+        Text("CleanCity • Offline-first", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun BottomNavigation(current: Screen, onSelect: (Screen) -> Unit) {
+    val tabs = listOf(Triple(Screen.HOME, "⌂", "হোম"), Triple(Screen.CUSTOMERS, "♙", "গ্রাহক"), Triple(Screen.BILLING, "৳", "বিল"), Triple(Screen.MORE, "☰", "আরও"))
+    Surface(color = Color.White, shadowElevation = 8.dp) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEach { (screen, glyph, label) ->
+                val active = current == screen
+                Column(Modifier.weight(1f).fillMaxHeight().background(if (active) Mint else Color.Transparent, RoundedCornerShape(15.dp)).clickable { onSelect(screen) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(glyph, color = if (active) Teal else Muted, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (active) Teal else Muted, fontSize = 10.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
         }
-    } catch (_: Exception) { emptyList() }
-}
-
-private fun saveRecords(context: Context, key: String, records: List<List<String>>) {
-    val array = JSONArray()
-    records.forEach { record ->
-        val row = JSONArray()
-        record.forEach { row.put(it) }
-        array.put(row)
     }
-    context.getSharedPreferences("cleancity_local_data", Context.MODE_PRIVATE)
-        .edit().putString(key, array.toString()).apply()
 }
 
-private fun sampleRecord(module: ErpModule, action: String): List<String> = when (module.title) {
-    "গ্রাহক ও ভবন" -> if (action.contains("ভবন")) listOf("H-102", "ধানমন্ডি, ঢাকা", "12") else listOf("মোঃ রহিম উদ্দিন", "01712345678", "H-102 / Flat-3A")
-    "বিল ও পেমেন্ট" -> if (action.contains("পেমেন্ট")) listOf("INV-2026-001", "1500", "bKash") else listOf("CUS-001 / INV-2026-001", "12-2026", "1500")
-    "দৈনিক সংগ্রহ" -> listOf("H-102 / Flat-3A", "করিম / রুট-01", "সংগ্রহ সম্পন্ন")
-    "অভিযোগ" -> listOf("মোঃ সালমা বেগম", "01712345678 / ধানমন্ডি", "বর্জ্য সংগ্রহ হয়নি / নতুন")
-    "কর্মী ও উপস্থিতি" -> if (action.contains("উপস্থিতি")) listOf("EMP-001 / করিম", "10-12-2026", "উপস্থিত") else listOf("মোঃ করিম", "01812345678", "সংগ্রাহক / 18000")
-    "বর্জ্য ব্যবস্থাপনা" -> listOf("গৃহস্থালি", "25 কেজি", "ধানমন্ডি / ট্রান্সফার স্টেশন")
-    "যানবাহন" -> listOf("ঢাকা মেট্রো-গ-১২-৩৪৫৬", "চালক: করিম / রুট-01", "ট্রিপ-01 / 500 টাকা / সার্ভিস ঠিক")
-    else -> listOf("দৈনিক সংগ্রহ রিপোর্ট", "10-12-2026", "পরীক্ষার নমুনা")
+@Composable
+private fun ScreenHeading(title: String, subtitle: String) {
+    Text(title, color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Text(subtitle, color = Muted, fontSize = 12.sp)
 }
 
-private fun loadOrSeedRecords(context: Context, key: String, module: ErpModule, action: String): List<List<String>> {
-    val prefs = context.getSharedPreferences("cleancity_local_data", Context.MODE_PRIVATE)
-    val saved = loadRecords(context, key)
-    val seedFlag = "seeded_" + key
-    if (!prefs.getBoolean(seedFlag, false)) {
-        val seeded = if (saved.isEmpty()) listOf(sampleRecord(module, action)) else saved
-        saveRecords(context, key, seeded)
-        prefs.edit().putBoolean(seedFlag, true).apply()
-        return seeded
+@Composable
+private fun SummaryStrip(label: String, value: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Mint), shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Teal, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Teal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
     }
-    return saved
+}
+
+@Composable
+private fun ModuleTile(item: ModuleLink) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).background(Mint, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Text(item.glyph, color = Teal, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) { Text(item.title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(item.subtitle, color = Muted, fontSize = 11.sp) }
+            Text("›", color = Teal, fontSize = 23.sp)
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(title: String, glyph: String, modifier: Modifier, onClick: () -> Unit) {
+    Card(modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(glyph, color = Teal, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun EmptyCard(message: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+        Text(message, color = Muted, modifier = Modifier.padding(16.dp), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Text(value, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Long, Long) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var monthly by remember { mutableStateOf("") }
+    var opening by remember { mutableStateOf("0") }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("নতুন গ্রাহক যোগ করুন", color = Teal, fontWeight = FontWeight.Bold) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CleanInput(name, { name = it }, "গ্রাহকের নাম")
+            CleanInput(phone, { phone = it }, "মোবাইল নম্বর")
+            CleanInput(monthly, { monthly = it }, "মাসিক চার্জ (৳)")
+            CleanInput(opening, { opening = it }, "আগের বকেয়া (৳)")
+            Text("চলতি মাসের বিল আলাদা এন্ট্রি হিসেবে তৈরি হবে।", color = Muted, fontSize = 11.sp)
+            if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val fee = monthly.toBigDecimalOrNull()
+        val old = opening.toBigDecimalOrNull()
+        if (name.isBlank() || fee == null || fee <= java.math.BigDecimal.ZERO || old == null || old < java.math.BigDecimal.ZERO) error = "নাম, চার্জ ও বকেয়ার সঠিক পরিমাণ দিন"
+        else onSave(name.trim(), phone.trim(), fee.multiply(java.math.BigDecimal(100)).longValueExact(), old.multiply(java.math.BigDecimal(100)).longValueExact())
+    }) { Text("সংরক্ষণ", color = Teal) } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
+}
+
+@Composable
+private fun PaymentDialog(customer: CustomerBalance?, amount: String, note: String, onAmount: (String) -> Unit, onNote: (String) -> Unit, onDismiss: () -> Unit, onSave: () -> Unit) {
+    var error by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("পেমেন্ট গ্রহণ", color = Teal, fontWeight = FontWeight.Bold) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(customer?.name.orEmpty(), color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("বর্তমান বকেয়া: ৳ ${money.format((customer?.balancePaisa ?: 0L) / 100.0)}", color = Muted, fontSize = 12.sp)
+            CleanInput(amount, onAmount, "পরিমাণ (৳)")
+            CleanInput(note, onNote, "বিবরণ / কারণ")
+            if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val v = amount.toBigDecimalOrNull()
+        if (v == null || v <= java.math.BigDecimal.ZERO) error = "সঠিক টাকার পরিমাণ লিখুন"
+        else if (v.multiply(java.math.BigDecimal(100)) > java.math.BigDecimal(customer?.balancePaisa ?: 0L)) error = "পেমেন্ট বকেয়ার চেয়ে বেশি হতে পারবে না"
+        else onSave()
+    }) { Text("সংরক্ষণ", color = Teal) } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
+}
+
+@Composable
+private fun CleanInput(value: String, onValue: (String) -> Unit, label: String) {
+    OutlinedTextField(value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Teal, unfocusedBorderColor = Line, focusedLabelColor = Teal, cursorColor = Teal, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+        shape = RoundedCornerShape(12.dp))
 }
