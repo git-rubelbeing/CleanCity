@@ -66,7 +66,7 @@ private fun CleanCityApp() {
     val operationRecords by dao.observeOperations(activeModule).collectAsState(initial = emptyList())
     var showOperationEditor by remember { mutableStateOf(false) }
     var editingOperation by remember { mutableStateOf<OperationRecord?>(null) }
-    LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
+    LaunchedEffect(dao) { runCatching { seedJuneToDecemberDemoData(dao); generateMonthlyBills(dao) } }
     LaunchedEffect(screen) {
         if (screen == Screen.COLLECTION) activeModule = "COLLECTION"
         if (screen == Screen.COMPLAINTS) activeModule = "COMPLAINTS"
@@ -616,17 +616,72 @@ private fun EditCustomerDialog(customer: CustomerBalance, onDismiss: () -> Unit,
     }) { Text("আপডেট") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
 }
 
-private suspend fun seedDemoDataIfEmpty(dao: CleanCityDao) {
-    if (dao.countCustomers() > 0) return
-    val examples = listOf("রহিম|01710000001|HOUSEHOLD", "করিম|01710000002|HOUSEHOLD", "গ্রিন ভিউ|01710000003|APARTMENT", "সিটি টাওয়ার|01710000004|APARTMENT", "মা স্টোর|01710000005|COMMERCIAL", "নিউ মার্কেট|01710000006|MARKET", "আদর্শ স্কুল|01710000007|INSTITUTION", "ক্লিনিক|01710000008|INSTITUTION", "রিসাইকেল পয়েন্ট|01710000009|RECYCLING", "সবুজ কেন্দ্র|01710000010|RECYCLING", "হোটেল|01710000011|HOSPITALITY", "ক্যাফে|01710000012|HOSPITALITY")
-    val today = LocalDate.now().toString()
-    val month = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-yyyy"))
-    examples.forEachIndexed { i, row ->
-        val parts = row.split("|")
-        val fee = (300 + i * 100).toLong() * 100L
-        val id = dao.insertCustomer(LedgerCustomer(name = parts[0], phone = parts[1], monthlyChargePaisa = fee, customerType = parts[2]))
-        dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "MONTHLY_BILL", description = "মাসিক বিল • $month", debitPaisa = fee))
-        if (i % 3 == 0) dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "PAYMENT", description = "নমুনা আংশিক পেমেন্ট", creditPaisa = fee / 2))
+private suspend fun seedJuneToDecemberDemoData(dao: CleanCityDao) {
+    // Explicit test fixtures for June-December 2026. Phone numbers are reserved demo values.
+    val examples = listOf(
+        Triple("DEMO • রহিম পরিবার", "01790000001", "HOUSEHOLD"),
+        Triple("DEMO • করিম পরিবার", "01790000002", "HOUSEHOLD"),
+        Triple("DEMO • গ্রিন ভিউ অ্যাপার্টমেন্ট", "01790000003", "APARTMENT"),
+        Triple("DEMO • সিটি টাওয়ার", "01790000004", "APARTMENT"),
+        Triple("DEMO • মা স্টোর", "01790000005", "COMMERCIAL"),
+        Triple("DEMO • নিউ মার্কেট", "01790000006", "MARKET"),
+        Triple("DEMO • আদর্শ স্কুল", "01790000007", "INSTITUTION"),
+        Triple("DEMO • সিটি ক্লিনিক", "01790000008", "INSTITUTION"),
+        Triple("DEMO • রিসাইকেল পয়েন্ট", "01790000009", "RECYCLING"),
+        Triple("DEMO • সবুজ কেন্দ্র", "01790000010", "RECYCLING"),
+        Triple("DEMO • সিটি হোটেল", "01790000011", "HOSPITALITY"),
+        Triple("DEMO • ক্যাফে কর্নার", "01790000012", "HOSPITALITY")
+    )
+    val firstMonth = LocalDate.of(2026, 6, 1)
+    examples.forEachIndexed { index, example ->
+        val monthlyFee = (500L + index * 150L) * 100L
+        val existing = dao.findCustomerByPhone(example.second)
+        val customerId = existing?.id ?: dao.insertCustomer(
+            LedgerCustomer(
+                name = example.first,
+                phone = example.second,
+                monthlyChargePaisa = monthlyFee,
+                createdAt = firstMonth.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                customerType = example.third
+            )
+        )
+        for (monthOffset in 0..6) {
+            val month = firstMonth.plusMonths(monthOffset.toLong())
+            val key = month.format(DateTimeFormatter.ofPattern("MM-yyyy"))
+            val billDescription = "ডেমো মাসিক বিল • $key"
+            if (dao.countMonthlyBill(customerId, "%$key%") == 0) {
+                dao.insertLedgerEntry(
+                    LedgerEntry(
+                        customerId = customerId,
+                        entryDate = month.toString(),
+                        entryType = "MONTHLY_BILL",
+                        description = billDescription,
+                        debitPaisa = existing?.monthlyChargePaisa ?: monthlyFee
+                    )
+                )
+            }
+            val paymentFraction = when (index % 4) {
+                0 -> 100
+                1 -> if (monthOffset % 2 == 0) 50 else 0
+                2 -> 0
+                else -> if (monthOffset in listOf(0, 1, 3, 5)) 100 else 0
+            }
+            if (paymentFraction > 0) {
+                val paymentDescription = "ডেমো পেমেন্ট • $key"
+                if (dao.countLedgerEntry(customerId, "PAYMENT", paymentDescription) == 0) {
+                    val paidAmount = ((existing?.monthlyChargePaisa ?: monthlyFee) * paymentFraction) / 100
+                    dao.insertLedgerEntry(
+                        LedgerEntry(
+                            customerId = customerId,
+                            entryDate = month.withDayOfMonth(20).toString(),
+                            entryType = "PAYMENT",
+                            description = paymentDescription,
+                            creditPaisa = paidAmount
+                        )
+                    )
+                }
+            }
+        }
     }
 }
 
