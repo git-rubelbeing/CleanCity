@@ -50,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 private val Teal = Color(0xFF0F766E)
 private val TealDark = Color(0xFF115E59)
@@ -241,7 +242,7 @@ private fun DashboardScreen(onBack:()->Unit,onModuleClick:(ErpModule)->Unit){
   if(c==null||value==null||value<=java.math.BigDecimal.ZERO) message="সঠিক টাকার পরিমাণ লিখুন"
   else {
    val paisa=value.multiply(java.math.BigDecimal(100)).longValueExact()
-   if(dialog=="payment"&&paisa>c.balancePaisa) message="পেমেন্ট বকেয়ার চেয়ে বেশি হতে পারবে না"
+   if(paisa>c.balancePaisa) message="পরিমাণ বর্তমান বকেয়ার চেয়ে বেশি হতে পারবে না"
    else scope.launch{dao.insertLedgerEntry(bd.cleancity.erp.data.LedgerEntry(customerId=c.id,entryDate=today,entryType=if(dialog=="payment")"PAYMENT" else "SETTLEMENT",description=note.ifBlank{if(dialog=="payment")"গ্রাহকের পেমেন্ট" else "বকেয়া নিষ্পত্তি"},creditPaisa=paisa));message="লেজারে এন্ট্রি সংরক্ষিত হয়েছে"}
   };dialog=""
  }){Text("সংরক্ষণ")}},dismissButton={TextButton(onClick={dialog=""}){Text("বাতিল")}})
