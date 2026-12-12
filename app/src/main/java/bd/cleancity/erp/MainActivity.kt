@@ -416,6 +416,8 @@ private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Lo
             CleanInput(phone, { phone = it }, "মোবাইল নম্বর")
             CleanInput(monthly, { monthly = it }, "মাসিক চার্জ (৳)")
             CleanInput(opening, { opening = it }, "আগের বকেয়া (৳)")
+            var category by remember { mutableStateOf("HOUSEHOLD") }
+            Text("গ্রাহকের ধরন: $category (পরিবর্তনে চাপ দিন)", color = Teal, modifier = Modifier.clickable { category = if (category == "HOUSEHOLD") "COMMERCIAL" else "HOUSEHOLD" })
             Text("চলতি মাসের বিল আলাদা এন্ট্রি হিসেবে তৈরি হবে।", color = Muted, fontSize = 11.sp)
             if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
         }
@@ -451,4 +453,49 @@ private fun CleanInput(value: String, onValue: (String) -> Unit, label: String) 
     OutlinedTextField(value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Teal, unfocusedBorderColor = Line, focusedLabelColor = Teal, cursorColor = Teal, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
         shape = RoundedCornerShape(12.dp))
+}
+
+@Composable
+private fun EditCustomerDialog(customer: CustomerBalance, onDismiss: () -> Unit, onSave: (LedgerCustomer) -> Unit) {
+    var name by remember(customer.id) { mutableStateOf(customer.name) }
+    var phone by remember(customer.id) { mutableStateOf(customer.phone) }
+    var monthly by remember(customer.id) { mutableStateOf((customer.monthlyChargePaisa / 100.0).toString()) }
+    var category by remember(customer.id) { mutableStateOf(customer.customerType) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("গ্রাহক সম্পাদনা") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CleanInput(name, { name = it }, "নাম")
+            CleanInput(phone, { phone = it }, "মোবাইল")
+            CleanInput(monthly, { monthly = it }, "মাসিক চার্জ")
+            Text("ধরন: $category (পরিবর্তনে চাপ দিন)", modifier = Modifier.clickable { category = if (category == "HOUSEHOLD") "COMMERCIAL" else "HOUSEHOLD" })
+        }
+    }, confirmButton = { TextButton(onClick = {
+        val fee = monthly.toBigDecimalOrNull()
+        if (name.isNotBlank() && fee != null && fee > java.math.BigDecimal.ZERO) onSave(LedgerCustomer(id = customer.id, name = name.trim(), phone = phone.trim(), monthlyChargePaisa = fee.multiply(java.math.BigDecimal(100)).longValueExact(), createdAt = customer.createdAt, customerType = category, isActive = customer.isActive))
+    }) { Text("আপডেট") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
+}
+
+private suspend fun seedDemoDataIfEmpty(dao: CleanCityDao) {
+    if (dao.countCustomers() > 0) return
+    val examples = listOf("রহিম|01710000001|HOUSEHOLD", "করিম|01710000002|HOUSEHOLD", "গ্রিন ভিউ|01710000003|APARTMENT", "সিটি টাওয়ার|01710000004|APARTMENT", "মা স্টোর|01710000005|COMMERCIAL", "নিউ মার্কেট|01710000006|MARKET", "আদর্শ স্কুল|01710000007|INSTITUTION", "ক্লিনিক|01710000008|INSTITUTION", "রিসাইকেল পয়েন্ট|01710000009|RECYCLING", "সবুজ কেন্দ্র|01710000010|RECYCLING", "হোটেল|01710000011|HOSPITALITY", "ক্যাফে|01710000012|HOSPITALITY")
+    val today = LocalDate.now().toString()
+    val month = LocalDate.now().format(DateTimeFormatter.ofPattern("MM-yyyy"))
+    examples.forEachIndexed { i, row ->
+        val parts = row.split("|")
+        val fee = (300 + i * 100).toLong() * 100L
+        val id = dao.insertCustomer(LedgerCustomer(name = parts[0], phone = parts[1], monthlyChargePaisa = fee, customerType = parts[2]))
+        dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "MONTHLY_BILL", description = "মাসিক বিল • $month", debitPaisa = fee))
+        if (i % 3 == 0) dao.insertLedgerEntry(LedgerEntry(customerId = id, entryDate = today, entryType = "PAYMENT", description = "নমুনা আংশিক পেমেন্ট", creditPaisa = fee / 2))
+    }
+}
+
+private suspend fun generateMonthlyBills(dao: CleanCityDao) {
+    val today = LocalDate.now()
+    dao.getActiveCustomers().forEach { customer ->
+        var month = java.time.Instant.ofEpochMilli(customer.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
+        while (!month.isAfter(today.withDayOfMonth(1))) {
+            val key = month.format(DateTimeFormatter.ofPattern("MM-yyyy"))
+            if (dao.countMonthlyBill(customer.id, "%$key%") == 0) dao.insertLedgerEntry(LedgerEntry(customerId = customer.id, entryDate = month.toString(), entryType = "MONTHLY_BILL", description = "মাসিক বিল • $key", debitPaisa = customer.monthlyChargePaisa))
+            month = month.plusMonths(1)
+        }
+    }
 }
