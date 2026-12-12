@@ -1,4 +1,4 @@
-# CleanCity ERP
+# CleanCity
 
 Offline-first waste collection, sanitation service billing and operations platform for Bangladesh.
 
