@@ -243,7 +243,9 @@ private fun CustomerDetailScreen(customer: CustomerBalance?, modifier: Modifier,
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(customer?.name ?: "গ্রাহক নির্বাচন করুন", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(customer?.phone.orEmpty(), color = Muted)\n                Text("শ্রেণি: ${customer?.customerType ?: "—"}", color = Muted, fontSize = 12.sp)\n                TextButton(onClick = onEdit) { Text("✎ গ্রাহক সম্পাদনা", color = Teal) }
+                Text(customer?.phone.orEmpty(), color = Muted)
+                Text("শ্রেণি: ${customer?.customerType ?: "—"}", color = Muted, fontSize = 12.sp)
+                TextButton(onClick = onEdit) { Text("✎ গ্রাহক সম্পাদনা", color = Teal) }
                 Divider(color = Line)
                 DetailRow("মাসিক চার্জ", "৳ ${money.format((customer?.monthlyChargePaisa ?: 0L) / 100.0)}")
                 DetailRow("বর্তমান বকেয়া", "৳ ${money.format((customer?.balancePaisa ?: 0L) / 100.0)}")
