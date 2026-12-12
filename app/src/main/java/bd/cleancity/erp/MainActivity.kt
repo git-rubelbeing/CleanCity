@@ -418,7 +418,15 @@ private fun OperationEditorDialog(module: String, record: OperationRecord?, onDi
     var date by remember(record?.id) { mutableStateOf(record?.recordDate ?: LocalDate.now().toString()) }
     var expanded by remember { mutableStateOf(false) }
     val statuses = if (module == "COMPLAINTS") listOf("NEW","VERIFIED","IN_PROGRESS","RESOLVED","CLOSED") else listOf("PLANNED","ASSIGNED","IN_PROGRESS","COMPLETED","MISSED","CANCELLED")
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (record == null) "নতুন তথ্য" else "তথ্য সম্পাদনা") }, text = {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = Color.White,
+        titleContentColor = Ink,
+        textContentColor = Ink,
+        tonalElevation = 6.dp,
+        title = { Text(if (record == null) "নতুন তথ্য" else "তথ্য সম্পাদনা", color = Ink, fontWeight = FontWeight.Bold) },
+        text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CleanInput(title, { title = it }, "শিরোনাম / নাম")
             CleanInput(details, { details = it }, "বিস্তারিত / নোট")
@@ -430,8 +438,8 @@ private fun OperationEditorDialog(module: String, record: OperationRecord?, onDi
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank() && runCatching { LocalDate.parse(date) }.isSuccess) onSave(title.trim(), details.trim(), status, date) }) { Text("সংরক্ষণ") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
+    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank() && runCatching { LocalDate.parse(date) }.isSuccess) onSave(title.trim(), details.trim(), status, date) }) { Text("সংরক্ষণ", color = Teal) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল", color = Teal) } })
 }
 
 @Composable
@@ -585,8 +593,19 @@ private fun PaymentDialog(customer: CustomerBalance?, amount: String, note: Stri
 
 @Composable
 private fun CleanInput(value: String, onValue: (String) -> Unit, label: String) {
-    OutlinedTextField(value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true,
-        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Teal, unfocusedBorderColor = Line, focusedLabelColor = Teal, cursorColor = Teal, focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+    OutlinedTextField(value = value, onValueChange = onValue, modifier = Modifier.fillMaxWidth(), label = { Text(label, color = Teal) }, singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Ink, unfocusedTextColor = Ink, disabledTextColor = Ink,
+            focusedBorderColor = Teal, unfocusedBorderColor = Line,
+            focusedLabelColor = Teal, unfocusedLabelColor = Muted,
+            cursorColor = Teal, selectionColors = TextSelectionColors(
+                handleColor = Teal,
+                backgroundColor = Teal.copy(alpha = 0.25f)
+            ),
+            focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+            disabledContainerColor = Color.White
+        ),
         shape = RoundedCornerShape(12.dp))
 }
 
