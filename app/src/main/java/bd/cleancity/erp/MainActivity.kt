@@ -38,7 +38,7 @@ private val Line = Color(0xFFE2E8F0)
 private val Red = Color(0xFFDC2626)
 private val Green = Color(0xFF15803D)
 private val money: NumberFormat = NumberFormat.getNumberInstance(Locale("en", "BD"))
-private enum class Screen { HOME, CUSTOMERS, CUSTOMER_DETAIL, BILLING, PAYMENT, COLLECTION, COMPLAINTS, MORE }
+private enum class Screen { HOME, CUSTOMERS, CUSTOMER_DETAIL, BILLING, PAYMENT, COLLECTION, COMPLAINTS, MORE, OPERATIONS }
 private data class ModuleLink(val title: String, val subtitle: String, val glyph: String)
 
 class MainActivity : ComponentActivity() {
@@ -58,11 +58,15 @@ private fun CleanCityApp() {
     val totalDebit by dao.observeTotalDebit().collectAsState(initial = 0L)
     val totalCredit by dao.observeTotalCredit().collectAsState(initial = 0L)
     val recentLedger by dao.observeRecentLedger().collectAsState(initial = emptyList())
-    val selectedLedger by dao.observeLedger(selected?.id ?: -1L).collectAsState(initial = emptyList())
-    var showEdit by remember { mutableStateOf(false) }
-    LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
     var screen by remember { mutableStateOf(Screen.HOME) }
     var selected by remember { mutableStateOf<CustomerBalance?>(null) }
+    val selectedLedger by dao.observeLedger(selected?.id ?: -1L).collectAsState(initial = emptyList())
+    var showEdit by remember { mutableStateOf(false) }
+    var activeModule by remember { mutableStateOf("COLLECTION") }
+    val operationRecords by dao.observeOperations(activeModule).collectAsState(initial = emptyList())
+    var showOperationEditor by remember { mutableStateOf(false) }
+    var editingOperation by remember { mutableStateOf<OperationRecord?>(null) }
+    LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
     var showAdd by remember { mutableStateOf(false) }
     var showPayment by remember { mutableStateOf(false) }
     var paymentAmount by remember { mutableStateOf("") }
@@ -88,9 +92,25 @@ private fun CleanCityApp() {
                     onReceive = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
                 Screen.PAYMENT -> PaymentLanding(customers, Modifier.padding(insets),
                     onSelect = { selected = it; paymentAmount = ""; paymentNote = ""; showPayment = true })
-                Screen.COLLECTION -> CollectionScreen(Modifier.padding(insets))
-                Screen.COMPLAINTS -> ComplaintsScreen(Modifier.padding(insets))
-                Screen.MORE -> MoreScreen(Modifier.padding(insets)) { screen = it }
+                Screen.COLLECTION -> OperationsListScreen("COLLECTION", "বর্জ্য সংগ্রহ", "Waste Collection", operationRecords, Modifier.padding(insets),
+                    onAdd = { editingOperation = null; showOperationEditor = true },
+                    onEdit = { editingOperation = it; showOperationEditor = true },
+                    onStatus = { item, status -> scope.launch { dao.updateOperation(item.copy(status = status, updatedAt = System.currentTimeMillis())) } },
+                    onDelete = { item -> scope.launch { dao.deleteOperation(item.id) } })
+                Screen.COMPLAINTS -> OperationsListScreen("COMPLAINTS", "অভিযোগ", "Complaints & Service Requests", operationRecords, Modifier.padding(insets),
+                    onAdd = { editingOperation = null; showOperationEditor = true },
+                    onEdit = { editingOperation = it; showOperationEditor = true },
+                    onStatus = { item, status -> scope.launch { dao.updateOperation(item.copy(status = status, updatedAt = System.currentTimeMillis())) } },
+                    onDelete = { item -> scope.launch { dao.deleteOperation(item.id) } })
+                Screen.MORE -> MoreScreen(Modifier.padding(insets)) { module ->
+                    activeModule = module
+                    screen = Screen.OPERATIONS
+                }
+                Screen.OPERATIONS -> OperationsListScreen(activeModule, moduleTitle(activeModule), moduleSubtitle(activeModule), operationRecords, Modifier.padding(insets),
+                    onAdd = { editingOperation = null; showOperationEditor = true },
+                    onEdit = { editingOperation = it; showOperationEditor = true },
+                    onStatus = { item, status -> scope.launch { dao.updateOperation(item.copy(status = status, updatedAt = System.currentTimeMillis())) } },
+                    onDelete = { item -> scope.launch { dao.deleteOperation(item.id) } })
             }
         }
     }
@@ -109,6 +129,18 @@ private fun CleanCityApp() {
     })
 
     if (showEdit && selected != null) EditCustomerDialog(selected!!, onDismiss = { showEdit = false }, onSave = { updated -> scope.launch { dao.updateCustomer(updated); selected = selected?.copy(name = updated.name, phone = updated.phone, monthlyChargePaisa = updated.monthlyChargePaisa, customerType = updated.customerType); showEdit = false; notice = "গ্রাহকের তথ্য আপডেট হয়েছে" } })
+
+    if (showOperationEditor) OperationEditorDialog(activeModule, editingOperation,
+        onDismiss = { showOperationEditor = false },
+        onSave = { title, details, status, date ->
+            scope.launch {
+                val existing = editingOperation
+                if (existing == null) dao.insertOperation(OperationRecord(module = activeModule, title = title, details = details, status = status, recordDate = date))
+                else dao.updateOperation(existing.copy(title = title, details = details, status = status, recordDate = date, updatedAt = System.currentTimeMillis()))
+                showOperationEditor = false
+                notice = "তথ্য সংরক্ষণ হয়েছে"
+            }
+        })
 
     if (showPayment) PaymentDialog(
         customer = selected,
@@ -332,42 +364,96 @@ private fun PaymentLanding(customers: List<CustomerBalance>, modifier: Modifier,
 }
 
 @Composable
-private fun CollectionScreen(modifier: Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        ScreenHeading("বর্জ্য সংগ্রহ", "Waste Collection")
+private fun moduleTitle(module: String): String = when(module) {
+    "HR" -> "কর্মী ও উপস্থিতি"; "FLEET" -> "যানবাহন"; "INVENTORY" -> "ইনভেন্টরি"; "FINANCE" -> "ফাইন্যান্স"; "REPORTS" -> "রিপোর্ট"; "ADMIN" -> "অ্যাডমিন সেটিংস"; "SYNC" -> "সিঙ্ক অবস্থা"; "COMPLAINTS" -> "অভিযোগ"; else -> "বর্জ্য সংগ্রহ"
+}
+private fun moduleSubtitle(module: String): String = when(module) {
+    "HR" -> "Staff, Attendance & Leave"; "FLEET" -> "Vehicles, Trips & Maintenance"; "INVENTORY" -> "Stock & Supplies"; "FINANCE" -> "Expenses & Cashbook"; "REPORTS" -> "Reports & Analytics"; "ADMIN" -> "Users, Roles & Settings"; "SYNC" -> "Offline Queue & Sync"; "COMPLAINTS" -> "Complaints & Service Requests"; else -> "Waste Collection Tasks & Routes"
+}
+@Composable
+private fun OperationsListScreen(module: String, title: String, subtitle: String, records: List<OperationRecord>, modifier: Modifier,
+    onAdd: () -> Unit, onEdit: (OperationRecord) -> Unit, onStatus: (OperationRecord, String) -> Unit, onDelete: (OperationRecord) -> Unit) {
+    Column(modifier.fillMaxSize().padding(18.dp)) {
+        ScreenHeading(title, subtitle)
         Spacer(Modifier.height(12.dp))
-        SummaryStrip("আজকের সংগ্রহ", "দৈনিক রুট")
-        Spacer(Modifier.height(12.dp))
-        listOf(ModuleLink("গৃহস্থালি বর্জ্য", "Household • বাসাবাড়ি", "⌂"), ModuleLink("বাণিজ্যিক বর্জ্য", "Commercial • দোকান ও অফিস", "▦"), ModuleLink("পুনর্ব্যবহারযোগ্য", "Recyclable • পৃথক সংগ্রহ", "♻")).forEach { ModuleTile(it) }
-        Text("সংগ্রহ রেকর্ড যুক্ত করার জন্য কর্মী ও রুট নির্ধারণ করুন।", color = Muted, fontSize = 12.sp)
+        SummaryStrip("মোট রেকর্ড", records.size.toString())
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("+ নতুন রেকর্ড যোগ করুন") }
+        Spacer(Modifier.height(10.dp))
+        if (records.isEmpty()) EmptyCard("এখনো কোনো তথ্য যোগ করা হয়নি। নতুন রেকর্ড যোগ করুন।")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(records, key = { it.id }) { item ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                    Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DetailRow(item.title, item.recordDate)
+                        Text(item.details, color = Muted, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            var expanded by remember(item.id) { mutableStateOf(false) }
+                            Box(Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { expanded = true }) { Text(item.status) }
+                                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                    (if (module == "COMPLAINTS") listOf("NEW","VERIFIED","IN_PROGRESS","RESOLVED","CLOSED") else listOf("PLANNED","ASSIGNED","IN_PROGRESS","COMPLETED","MISSED","CANCELLED")).forEach { s ->
+                                        DropdownMenuItem(text = { Text(s) }, onClick = { onStatus(item, s); expanded = false })
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { onEdit(item) }) { Text("সম্পাদনা") }
+                            TextButton(onClick = { onDelete(item) }) { Text("মুছুন", color = Red) }
+                        }
+                    }
+                }
+            }
+        }
     }
+}
+@Composable
+private fun OperationEditorDialog(module: String, record: OperationRecord?, onDismiss: () -> Unit, onSave: (String,String,String,String) -> Unit) {
+    var title by remember(record?.id) { mutableStateOf(record?.title.orEmpty()) }
+    var details by remember(record?.id) { mutableStateOf(record?.details.orEmpty()) }
+    var status by remember(record?.id) { mutableStateOf(record?.status ?: if (module == "COMPLAINTS") "NEW" else "PLANNED") }
+    var date by remember(record?.id) { mutableStateOf(record?.recordDate ?: LocalDate.now().toString()) }
+    var expanded by remember { mutableStateOf(false) }
+    val statuses = if (module == "COMPLAINTS") listOf("NEW","VERIFIED","IN_PROGRESS","RESOLVED","CLOSED") else listOf("PLANNED","ASSIGNED","IN_PROGRESS","COMPLETED","MISSED","CANCELLED")
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (record == null) "নতুন তথ্য" else "তথ্য সম্পাদনা") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CleanInput(title, { title = it }, "শিরোনাম / নাম")
+            CleanInput(details, { details = it }, "বিস্তারিত / নোট")
+            CleanInput(date, { date = it }, "তারিখ (YYYY-MM-DD)")
+            Box {
+                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) { Text("অবস্থা: $status") }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    statuses.forEach { s -> DropdownMenuItem(text = { Text(s) }, onClick = { status = s; expanded = false }) }
+                }
+            }
+        }
+    }, confirmButton = { TextButton(onClick = { if (title.isNotBlank() && runCatching { LocalDate.parse(date) }.isSuccess) onSave(title.trim(), details.trim(), status, date) }) { Text("সংরক্ষণ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } })
 }
 
 @Composable
-private fun ComplaintsScreen(modifier: Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        ScreenHeading("অভিযোগ", "Complaints & Service Requests")
-        Spacer(Modifier.height(12.dp))
-        SummaryStrip("অভিযোগ ব্যবস্থাপনা", "নতুন → যাচাই → সমাধান")
-        Spacer(Modifier.height(12.dp))
-        listOf(ModuleLink("নতুন অভিযোগ", "গ্রাহকের অভিযোগ নথিভুক্ত করুন", "+"), ModuleLink("চলমান অভিযোগ", "দায়িত্বপ্রাপ্ত কর্মী ও অগ্রগতি", "…"), ModuleLink("সমাধান হয়েছে", "সমাধান ও গ্রাহক ফিডব্যাক", "✓")).forEach { ModuleTile(it) }
-    }
-}
-
-@Composable
-private fun MoreScreen(modifier: Modifier, navigate: (Screen) -> Unit) {
+private fun MoreScreen(modifier: Modifier, navigate: (String) -> Unit) {
+    val modules = listOf(
+        Triple("কর্মী ও উপস্থিতি","HR • Staff & Attendance","HR"),
+        Triple("যানবাহন","Fleet • Trips & Maintenance","FLEET"),
+        Triple("ইনভেন্টরি","Inventory & Supplies","INVENTORY"),
+        Triple("ফাইন্যান্স","Finance & Expenses","FINANCE"),
+        Triple("রিপোর্ট","Reports & Analytics","REPORTS"),
+        Triple("অ্যাডমিন সেটিংস","Admin & Security","ADMIN"),
+        Triple("সিঙ্ক অবস্থা","Offline Sync • Connected devices","SYNC")
+    )
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         ScreenHeading("আরও", "Operations & Administration")
         Spacer(Modifier.height(12.dp))
-        listOf(
-            ModuleLink("কর্মী ও উপস্থিতি", "HR • Staff & Attendance", "♙"),
-            ModuleLink("যানবাহন", "Fleet • Trips & Maintenance", "▣"),
-            ModuleLink("ইনভেন্টরি", "Inventory & Supplies", "□"),
-            ModuleLink("ফাইন্যান্স", "Finance & Expenses", "৳"),
-            ModuleLink("রিপোর্ট", "Reports & Analytics", "▤"),
-            ModuleLink("অ্যাডমিন সেটিংস", "Admin & Security", "⚙"),
-            ModuleLink("সিঙ্ক অবস্থা", "Offline Sync • Connected devices", "↻")
-        ).forEach { ModuleTile(it) }
+        modules.forEach { (title, subtitle, key) ->
+            Card(Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { navigate(key) }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line)) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).background(Mint, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Text("›", color = Teal, fontSize = 18.sp) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp); Text(subtitle, color = Muted, fontSize = 11.sp) }
+                    Text("›", color = Teal, fontSize = 23.sp)
+                }
+            }
+        }
         Text("CleanCity • Offline-first", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
     }
 }
