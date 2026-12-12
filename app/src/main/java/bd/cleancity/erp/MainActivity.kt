@@ -410,13 +410,13 @@ private fun AddCustomerDialog(onDismiss: () -> Unit, onSave: (String, String, Lo
     var monthly by remember { mutableStateOf("") }
     var opening by remember { mutableStateOf("0") }
     var error by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("HOUSEHOLD") }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("নতুন গ্রাহক যোগ করুন", color = Teal, fontWeight = FontWeight.Bold) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CleanInput(name, { name = it }, "গ্রাহকের নাম")
             CleanInput(phone, { phone = it }, "মোবাইল নম্বর")
             CleanInput(monthly, { monthly = it }, "মাসিক চার্জ (৳)")
             CleanInput(opening, { opening = it }, "আগের বকেয়া (৳)")
-            var category by remember { mutableStateOf("HOUSEHOLD") }
             Text("গ্রাহকের ধরন: $category (পরিবর্তনে চাপ দিন)", color = Teal, modifier = Modifier.clickable { category = if (category == "HOUSEHOLD") "COMMERCIAL" else "HOUSEHOLD" })
             Text("চলতি মাসের বিল আলাদা এন্ট্রি হিসেবে তৈরি হবে।", color = Muted, fontSize = 11.sp)
             if (error.isNotBlank()) Text(error, color = Red, fontSize = 12.sp)
