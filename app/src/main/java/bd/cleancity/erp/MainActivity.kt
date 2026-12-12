@@ -67,6 +67,10 @@ private fun CleanCityApp() {
     var showOperationEditor by remember { mutableStateOf(false) }
     var editingOperation by remember { mutableStateOf<OperationRecord?>(null) }
     LaunchedEffect(dao) { runCatching { seedDemoDataIfEmpty(dao); generateMonthlyBills(dao) } }
+    LaunchedEffect(screen) {
+        if (screen == Screen.COLLECTION) activeModule = "COLLECTION"
+        if (screen == Screen.COMPLAINTS) activeModule = "COMPLAINTS"
+    }
     var showAdd by remember { mutableStateOf(false) }
     var showPayment by remember { mutableStateOf(false) }
     var paymentAmount by remember { mutableStateOf("") }
