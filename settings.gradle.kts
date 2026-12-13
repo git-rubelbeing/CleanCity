@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "CleanCityERP"
+rootProject.name = "CleanCity"
 include(":app")

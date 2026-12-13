@@ -1,4 +1,4 @@
--- CleanCity ERP initial schema proposal (SQLite)
+-- CleanCity initial schema proposal (SQLite)
 -- Amounts are integer poisha. IDs are UUID strings.
 PRAGMA foreign_keys = ON;
 

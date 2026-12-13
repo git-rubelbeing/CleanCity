@@ -2,7 +2,7 @@ name: CleanCity Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "feature/room-dashboard-business-logic" ]
   workflow_dispatch:
 
 permissions:
